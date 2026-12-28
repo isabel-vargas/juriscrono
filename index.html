@@ -1196,28 +1196,7 @@
         feedback.textContent = 'Verificando credenciais no banco...';
         feedback.classList.remove('hidden');
 
-        // 1. Tenta login direto via RPC no banco (authorized_users + bcrypt)
-        const { data: rpcData, error: rpcError } = await sbClient.rpc('verify_local_login', {
-          p_email: email,
-          p_password: password
-        });
-
-        if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
-          const row = rpcData[0];
-          const profile = {
-            email: (row.email || email).toLowerCase(),
-            name: row.name || email,
-            role: row.role || 'student'
-          };
-          feedback.classList.add('hidden');
-          startSession(profile);
-          await syncFromSupabase();
-          renderLessons();
-          renderScores();
-          return;
-        }
-
-        // 2. Fallback para Supabase Auth caso o usuário exista apenas em auth.users
+        // 1. Prioriza Supabase Auth para gerar JWT real (necessário para RLS de escrita em lessons e upload de PDF)
         if (sbClient.auth) {
           const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
           if (!error && data && data.user) {
@@ -1236,6 +1215,27 @@
             renderScores();
             return;
           }
+        }
+
+        // 2. Fallback para login direto via RPC no banco (authorized_users + bcrypt)
+        const { data: rpcData, error: rpcError } = await sbClient.rpc('verify_local_login', {
+          p_email: email,
+          p_password: password
+        });
+
+        if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
+          const row = rpcData[0];
+          const profile = {
+            email: (row.email || email).toLowerCase(),
+            name: row.name || email,
+            role: row.role || 'student'
+          };
+          feedback.classList.add('hidden');
+          startSession(profile);
+          await syncFromSupabase();
+          renderLessons();
+          renderScores();
+          return;
         }
 
         feedback.className = 'text-xs font-semibold text-rose-600';
@@ -2093,10 +2093,16 @@
         }
 
         if (dbErr) {
-          dbMsg = `Erro ao salvar no banco: ${dbErr.message}`;
+          feedback.className = 'text-sm font-semibold text-rose-700';
+          feedback.textContent = `Erro ao salvar no banco: ${dbErr.message}${pdfMsg ? ' | ' + pdfMsg : ''}`;
+          return;
         } else {
           dbMsg = isEditing ? 'Aula atualizada no banco Supabase.' : 'Salva no banco Supabase.';
         }
+      } else {
+        feedback.className = 'text-sm font-semibold text-rose-700';
+        feedback.textContent = 'Erro: Supabase não conectado. Verifique /api/config e tente novamente.';
+        return;
       }
 
       if (isEditing && editIdx >= 0) {

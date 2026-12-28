@@ -1,19 +1,18 @@
-# JurisCrono LMS — Pacote Completo para Vercel + Supabase
+# JurisCrono LMS — 5º Período Direito FASSEB
 
-## Conteúdo do pacote
-- `index.html`: Plataforma completa (Dias 1 a 21 + 28 quizzes / 280 questões + cadastro manual de aulas + acessibilidade de fonte + mesclagem segura do `localStorage` + `initSupabase()`).
-- `api/config.js`: Função Serverless na Vercel que lê `SUPABASE_URL` e `SUPABASE_ANON_KEY` do ambiente do servidor.
-- `supabase_schema.sql`: Script SQL completo com tabelas e políticas de segurança (RLS).
-- `vercel.json`: Configuração de URLs limpas e cabeçalho de cache.
-- `.gitignore`: Protege arquivos `.env` para não irem ao GitHub.
-- `.env.example`: Modelo para testes locais (copie para `.env.local`).
+Projeto web hospedado na Vercel com integração ao Supabase (`public.aulas`, `public.quizzes`, `public.quiz_questoes`, `public.authorized_users` e `public.user_scores`) e envio de slides em PDF para `pdfs/` no GitHub.
 
-## Passo a passo para publicar
-1. **Supabase:** Crie um projeto gratuito no Supabase, abra **SQL Editor → New query** e execute o arquivo `supabase_schema.sql`.
-2. **GitHub:** Suba todos os arquivos desta pasta para um repositório no GitHub (o `.gitignore` já evita enviar `.env`).
-3. **Vercel:** Importe o repositório em **Add New… → Project**, mantenha **Framework Preset** como `Other` (Build Command e Output Directory vazios).
-4. **Environment Variables (na Vercel):** Em **Settings → Environment Variables**, adicione:
-   - `SUPABASE_URL` = URL do seu projeto no Supabase
-   - `SUPABASE_ANON_KEY` = chave `anon public` do seu projeto no Supabase
-   *(Nunca utilize a `service_role` key no front-end ou em `/api/config.js`.)*
-5. Clique em **Deploy** (ou **Redeploy** após adicionar as variáveis).
+## Estrutura principal
+- `index.html` — Interface do aluno e painel administrativo (cronograma, player YouTube `<iframe>`, visualizador de PDF, quiz interno e histórico de notas).
+- `api/github-upload-url.js` — Valida sessão/perfil de administrador e prepara o destino de `PUT` direto para a API de conteúdos do GitHub usando `GITHUB_TOKEN`, `GITHUB_REPO` e `GITHUB_BRANCH`.
+- `api/upload-pdf.js` — Endpoint legada/fallback de upload de PDF.
+- `api/config.js` — Retorna configuração pública do Supabase para o cliente.
+- `supabase_schema.sql` — Schema e políticas de referência.
+- `recuperar-senha.html` — Fluxo de recuperação de senha.
+
+## Variáveis de ambiente na Vercel
+- `GITHUB_TOKEN` (permissão Contents: Read and write)
+- `GITHUB_REPO` (`owner/repo`)
+- `GITHUB_BRANCH` (`main`)
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`

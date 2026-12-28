@@ -280,7 +280,7 @@
           <div>
             <h2 class="text-2xl font-extrabold text-royal">Aulas Programadas (Banco Supabase)</h2>
             <p class="text-sm text-slate-600 mt-0.5">
-              Data de referência atual: <strong id="current-date-label" class="text-royal"></strong> — conteúdos futuros permanecem bloqueados automaticamente.
+              Data de referência atual: <strong id="current-date-label" class="text-royal"></strong> — alunos veem aulas até a data atual; administradores veem todas.
             </p>
           </div>
           <div class="text-xs bg-white border border-slate-200 rounded-lg px-3.5 py-2 text-slate-600 shadow-sm">
@@ -572,6 +572,10 @@
               <i class="fa-solid fa-rotate-left"></i>
             </button>
           </div>
+          <button type="button" id="modal-edit-lesson-btn" onclick="editActiveLesson()"
+            class="hidden px-3.5 py-2 rounded-lg bg-mustard hover:bg-amber-400 text-slate-900 text-xs font-extrabold transition items-center gap-1.5 shadow">
+            <i class="fa-solid fa-pen-to-square"></i> Editar
+          </button>
           <button type="button" onclick="closeLessonModal()"
             class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-lg font-bold transition" aria-label="Fechar aula">
             ×
@@ -1594,8 +1598,20 @@
         return;
       }
 
-      lessons.forEach((lesson, idx) => {
-        const isUnlocked = lesson.releaseDate <= refDate;
+      const isAdmin = currentUser && currentUser.role === 'admin';
+      const visibleLessons = lessons
+        .map((lesson, idx) => ({ lesson, idx }))
+        .filter(({ lesson }) => isAdmin || (lesson.releaseDate && lesson.releaseDate <= refDate));
+
+      if (visibleLessons.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-500 text-sm">
+          Nenhuma aula liberada até ${formatDateBR(refDate)} no banco de dados Supabase.
+        </div>`;
+        return;
+      }
+
+      visibleLessons.forEach(({ lesson, idx }) => {
+        const isUnlocked = isAdmin || (lesson.releaseDate && lesson.releaseDate <= refDate);
         const savedScore = userScores[lesson.title];
 
         const card = document.createElement('div');
@@ -1717,7 +1733,26 @@
       document.getElementById('internal-quiz-feedback').textContent = '';
       renderLessonQuizHistory(lesson);
 
+      const editBtn = document.getElementById('modal-edit-lesson-btn');
+      if (editBtn) {
+        if (currentUser && currentUser.role === 'admin') {
+          editBtn.classList.remove('hidden');
+          editBtn.classList.add('inline-flex');
+        } else {
+          editBtn.classList.add('hidden');
+          editBtn.classList.remove('inline-flex');
+        }
+      }
+
       document.getElementById('lesson-modal').classList.remove('hidden');
+    }
+
+    function editActiveLesson() {
+      if (activeLessonIndex === null || !currentUser || currentUser.role !== 'admin') return;
+      const idx = activeLessonIndex;
+      closeLessonModal();
+      switchTab('admin');
+      editLesson(idx);
     }
 
     function toggleSlidesViewer() {

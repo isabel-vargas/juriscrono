@@ -640,8 +640,11 @@
             </div>
 
             <!-- Visualizador de PDF embutido -->
-            <div id="slides-viewer-wrapper" class="hidden w-full rounded-lg overflow-hidden border border-slate-300 bg-slate-100">
-              <iframe id="modal-slides-iframe" class="w-full h-[60vh] min-h-[26rem]" src="" title="Slides da Aula em PDF"></iframe>
+            <div id="slides-viewer-wrapper" class="hidden w-full rounded-lg overflow-hidden border border-slate-300 bg-slate-100 space-y-2 p-2">
+              <iframe id="modal-slides-iframe" class="w-full h-[60vh] min-h-[26rem] rounded bg-white" src="" title="Slides da Aula em PDF"></iframe>
+              <p id="slides-viewer-hint" class="text-[11px] text-slate-600 px-1">
+                Se o visualizador embutido recusar a conexão (repositório privado ou bloqueio do navegador), use o botão amarelo abaixo para abrir em nova aba.
+              </p>
             </div>
 
             <a id="modal-slides-btn" href="#" target="_blank" rel="noopener noreferrer"
@@ -1001,6 +1004,9 @@
       if (rawMatch) {
         return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(trimmed)}`;
       }
+      if (trimmed.startsWith('/')) {
+        return trimmed;
+      }
       if (/\.pdf(\?|#|$)/i.test(trimmed) && !trimmed.includes('docs.google.com/gview')) {
         return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(trimmed)}`;
       }
@@ -1189,10 +1195,14 @@
         }
       } catch (e) {}
 
+      const cached = loadSessionUser();
+      const fallbackRole = (cached && cached.email && cached.email.toLowerCase() === email && cached.role)
+        ? cached.role
+        : 'student';
       return {
         email,
-        name: (authUser.user_metadata && authUser.user_metadata.name) || email,
-        role: 'student'
+        name: (authUser.user_metadata && authUser.user_metadata.name) || (cached && cached.name) || email,
+        role: fallbackRole
       };
     }
 
@@ -1818,10 +1828,11 @@
         slidesBtn.classList.remove('opacity-50', 'pointer-events-none');
         toggleSlidesBtn.disabled = false;
         toggleSlidesBtn.classList.remove('opacity-50', 'pointer-events-none');
-        const sep = viewerUrl.includes('?') ? '&' : '?';
-        const nextSrc = slidesIframe.dataset.currentUrl === viewerUrl
+        const nextSrc = viewerUrl.includes('docs.google.com/gview')
           ? viewerUrl
-          : `${viewerUrl}${sep}_r=${Date.now()}`;
+          : (slidesIframe.dataset.currentUrl === viewerUrl
+              ? viewerUrl
+              : `${viewerUrl}${viewerUrl.includes('?') ? '&' : '?'}_r=${Date.now()}`);
         slidesIframe.dataset.currentUrl = viewerUrl;
         slidesIframe.src = nextSrc;
         slidesWrapper.classList.remove('hidden');
@@ -2234,7 +2245,8 @@
         ? [{ label: linkLabel || "Acessar norma oficial", url: linkUrl }]
         : [];
 
-      const finalSlidesUrl = slidesUrl || (existingLesson && existingLesson.slidesUrl) || '';
+      const rawSlidesCandidate = slidesUrl || (existingLesson && existingLesson.slidesUrl) || '';
+      const finalSlidesUrl = normalizeSlidesLinkUrl(rawSlidesCandidate);
       const updatedLesson = {
         ...(existingLesson || {}),
         title,

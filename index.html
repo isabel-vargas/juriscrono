@@ -957,6 +957,37 @@
       return url.split('?')[0];
     }
 
+    const SLIDES_CACHE_KEY = 'jc_slides_cache';
+    function loadSlidesCache() {
+      try {
+        const raw = localStorage.getItem(SLIDES_CACHE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+    function saveSlidesCacheEntry(dia, title, slidesUrl, slidesTitle) {
+      if (!slidesUrl) return;
+      try {
+        const cache = loadSlidesCache();
+        const entry = { slidesUrl, slidesTitle: slidesTitle || '' };
+        if (dia !== undefined && dia !== null && dia !== '') cache[`dia:${dia}`] = entry;
+        if (title) cache[`title:${String(title).trim().toLowerCase()}`] = entry;
+        localStorage.setItem(SLIDES_CACHE_KEY, JSON.stringify(cache));
+      } catch (e) {}
+    }
+    function getSlidesFromCache(dia, title) {
+      const cache = loadSlidesCache();
+      if (dia !== undefined && dia !== null && dia !== '' && cache[`dia:${dia}`]) {
+        return cache[`dia:${dia}`];
+      }
+      if (title) {
+        const k = `title:${String(title).trim().toLowerCase()}`;
+        if (cache[k]) return cache[k];
+      }
+      return null;
+    }
+
     function resolveSlidesViewerUrl(url) {
       if (!url) return '';
       const trimmed = String(url).trim();
@@ -1233,8 +1264,8 @@
               videoTitle: `Videoaula — Dia ${row.dia}`,
               videoUrl: row.video_sugerido || '',
               watchUrl: row.video_sugerido || '',
-              slidesTitle: row.slides_title || (fallback && fallback.slidesTitle) || '',
-              slidesUrl: row.slides_url || (fallback && fallback.slidesUrl) || '',
+              slidesTitle: row.slides_title || (getSlidesFromCache(row.dia, `Dia ${row.dia} — ${row.tema || row.disciplina}`) && getSlidesFromCache(row.dia, `Dia ${row.dia} — ${row.tema || row.disciplina}`).slidesTitle) || (fallback && fallback.slidesTitle) || '',
+              slidesUrl: row.slides_url || (getSlidesFromCache(row.dia, `Dia ${row.dia} — ${row.tema || row.disciplina}`) && getSlidesFromCache(row.dia, `Dia ${row.dia} — ${row.tema || row.disciplina}`).slidesUrl) || (fallback && fallback.slidesUrl) || '',
               quiz: (Array.isArray(dbQuiz) && dbQuiz.length > 0) ? dbQuiz : ((fallback && fallback.quiz) || [])
             };
           });
@@ -1787,7 +1818,12 @@
         slidesBtn.classList.remove('opacity-50', 'pointer-events-none');
         toggleSlidesBtn.disabled = false;
         toggleSlidesBtn.classList.remove('opacity-50', 'pointer-events-none');
-        slidesIframe.src = viewerUrl;
+        const sep = viewerUrl.includes('?') ? '&' : '?';
+        const nextSrc = slidesIframe.dataset.currentUrl === viewerUrl
+          ? viewerUrl
+          : `${viewerUrl}${sep}_r=${Date.now()}`;
+        slidesIframe.dataset.currentUrl = viewerUrl;
+        slidesIframe.src = nextSrc;
         slidesWrapper.classList.remove('hidden');
         toggleSlidesLabel.textContent = 'Ocultar Slides';
       } else {
@@ -1884,7 +1920,10 @@
 
     function closeLessonModal() {
       const slidesIframe = document.getElementById('modal-slides-iframe');
-      if (slidesIframe) slidesIframe.src = '';
+      if (slidesIframe) {
+        slidesIframe.src = 'about:blank';
+        slidesIframe.dataset.currentUrl = '';
+      }
       const videoIframe = document.getElementById('modal-video-iframe');
       if (videoIframe) videoIframe.src = '';
       document.getElementById('lesson-modal').classList.add('hidden');
@@ -2258,6 +2297,9 @@
         updatedLesson.dia = diaNum;
         updatedLesson.diaSemana = diaSemanaStr;
         updatedLesson.dataFormatada = dataFormatadaStr;
+        if (finalSlidesUrl) {
+          saveSlidesCacheEntry(diaNum, title, finalSlidesUrl, slidesTitle);
+        }
 
         if (dbErr) {
           feedback.className = 'text-sm font-semibold text-rose-700';

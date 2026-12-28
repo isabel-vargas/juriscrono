@@ -114,10 +114,59 @@
           <input id="login-password" type="password" required placeholder="••••••"
             class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-royal focus:outline-none transition" />
         </div>
+        <div class="flex justify-end">
+          <button type="button" onclick="openResetRequestForm()"
+            class="text-xs font-semibold text-royal hover:underline transition">
+            Esqueci minha senha
+          </button>
+        </div>
         <p id="login-feedback" class="text-xs font-semibold hidden"></p>
         <button type="submit"
           class="w-full bg-royal hover:bg-indigo-900 text-white font-bold py-2.5 rounded-lg transition shadow-sm">
           Entrar
+        </button>
+      </form>
+
+      <!-- Formulário: Recuperar Senha (enviar link por e-mail) -->
+      <form id="forgot-password-form" class="space-y-4 hidden">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Informe seu e-mail cadastrado. Se a plataforma estiver conectada ao Supabase, enviaremos um link seguro para você redefinir sua senha.
+        </p>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">E-mail</label>
+          <input id="forgot-email" type="email" required placeholder="seu@email.com"
+            class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-royal focus:outline-none transition" />
+        </div>
+        <p id="forgot-feedback" class="text-xs font-semibold hidden"></p>
+        <button type="submit"
+          class="w-full bg-royal hover:bg-indigo-900 text-white font-bold py-2.5 rounded-lg transition shadow-sm">
+          Enviar link de recuperação
+        </button>
+        <button type="button" onclick="switchAuthTab('login')"
+          class="w-full py-2 text-xs font-semibold text-slate-600 hover:text-royal transition">
+          Voltar para o login
+        </button>
+      </form>
+
+      <!-- Formulário: Definir Nova Senha (após clicar no link do e-mail) -->
+      <form id="new-password-form" class="space-y-4 hidden">
+        <p class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 font-medium">
+          Link validado! Defina sua nova senha abaixo.
+        </p>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">Nova senha</label>
+          <input id="new-password-input" type="password" required minlength="6" placeholder="Mínimo 6 caracteres"
+            class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-royal focus:outline-none transition" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-1">Confirmar nova senha</label>
+          <input id="new-password-confirm" type="password" required minlength="6" placeholder="Repita a nova senha"
+            class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-royal focus:outline-none transition" />
+        </div>
+        <p id="new-password-feedback" class="text-xs font-semibold hidden"></p>
+        <button type="submit"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg transition shadow-sm">
+          Salvar nova senha
         </button>
       </form>
 
@@ -150,19 +199,6 @@
         </button>
       </form>
 
-      <div class="mt-6 pt-6 border-t border-slate-200">
-        <p class="text-xs text-slate-500 text-center mb-3 uppercase tracking-wider font-semibold">Acesso Rápido (Demo)</p>
-        <div class="grid grid-cols-2 gap-3">
-          <button type="button" onclick="quickLogin('admin')"
-            class="px-3 py-2.5 rounded-lg bg-mustard/20 text-slate-900 border border-mustard font-bold text-sm hover:bg-mustard/30 transition flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-user-shield text-royal"></i> Demo Admin
-          </button>
-          <button type="button" onclick="quickLogin('student')"
-            class="px-3 py-2.5 rounded-lg bg-royal/10 text-royal border border-royal/30 font-bold text-sm hover:bg-royal/20 transition flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-user-graduate"></i> Demo Aluno
-          </button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -3880,10 +3916,14 @@
     function switchAuthTab(mode) {
       const loginForm = document.getElementById('login-form');
       const regForm = document.getElementById('register-form');
+      const forgotForm = document.getElementById('forgot-password-form');
+      const newPassForm = document.getElementById('new-password-form');
       const tabLogin = document.getElementById('auth-tab-login');
       const tabReg = document.getElementById('auth-tab-register');
       document.getElementById('login-feedback').classList.add('hidden');
       document.getElementById('register-feedback').classList.add('hidden');
+      if (forgotForm) forgotForm.classList.add('hidden');
+      if (newPassForm) newPassForm.classList.add('hidden');
 
       if (mode === 'login') {
         loginForm.classList.remove('hidden');
@@ -3897,6 +3937,77 @@
         tabLogin.className = 'py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-royal transition';
       }
     }
+
+    function openResetRequestForm() {
+      document.getElementById('login-form').classList.add('hidden');
+      document.getElementById('register-form').classList.add('hidden');
+      document.getElementById('new-password-form').classList.add('hidden');
+      const forgotForm = document.getElementById('forgot-password-form');
+      forgotForm.classList.remove('hidden');
+      const fb = document.getElementById('forgot-feedback');
+      fb.classList.add('hidden');
+      const currentEmail = document.getElementById('login-email').value.trim();
+      if (currentEmail && currentEmail.includes('@')) {
+        document.getElementById('forgot-email').value = currentEmail;
+      }
+    }
+
+    document.getElementById('forgot-password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('forgot-email').value.trim().toLowerCase();
+      const fb = document.getElementById('forgot-feedback');
+      fb.classList.remove('hidden');
+
+      if (sbClient && sbClient.auth) {
+        fb.className = 'text-xs font-semibold text-royal';
+        fb.textContent = 'Enviando link de recuperação...';
+        const { error } = await sbClient.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin
+        });
+        if (error) {
+          fb.className = 'text-xs font-semibold text-rose-600';
+          fb.textContent = `Erro ao enviar e-mail: ${error.message}`;
+        } else {
+          fb.className = 'text-xs font-semibold text-emerald-700';
+          fb.textContent = 'Se o e-mail estiver cadastrado, enviamos um link de redefinição. Verifique sua caixa de entrada e spam.';
+        }
+        return;
+      }
+
+      // Fallback local (caso não esteja conectado ao Supabase)
+      fb.className = 'text-xs font-semibold text-amber-700';
+      fb.textContent = 'Recuperação por e-mail requer o Supabase conectado. No modo local, peça ao Admin para recriar o usuário.';
+    });
+
+    document.getElementById('new-password-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p1 = document.getElementById('new-password-input').value;
+      const p2 = document.getElementById('new-password-confirm').value;
+      const fb = document.getElementById('new-password-feedback');
+      fb.classList.remove('hidden');
+
+      if (p1 !== p2) {
+        fb.className = 'text-xs font-semibold text-rose-600';
+        fb.textContent = 'As senhas não conferem.';
+        return;
+      }
+
+      if (sbClient && sbClient.auth) {
+        const { error } = await sbClient.auth.updateUser({ password: p1 });
+        if (error) {
+          fb.className = 'text-xs font-semibold text-rose-600';
+          fb.textContent = `Erro ao atualizar senha: ${error.message}`;
+          return;
+        }
+        fb.className = 'text-xs font-semibold text-emerald-700';
+        fb.textContent = 'Senha atualizada com sucesso! Redirecionando para o login...';
+        setTimeout(() => {
+          window.history.replaceState({}, document.title, window.location.pathname);
+          document.getElementById('new-password-form').reset();
+          switchAuthTab('login');
+        }, 1500);
+      }
+    });
 
     document.getElementById('login-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -4021,14 +4132,6 @@
         `;
         tbody.appendChild(tr);
       });
-    }
-
-    function quickLogin(role) {
-      if (role === 'admin') {
-        startSession({ email: 'admin@juriscrono.app', role: 'admin', name: 'Administrador' });
-      } else {
-        startSession({ email: 'aluno@juriscrono.app', role: 'student', name: 'Aluno(a)' });
-      }
     }
 
     function startSession(user) {
@@ -4391,6 +4494,16 @@
         const { supabaseUrl, supabaseAnonKey } = await res.json();
         if (supabaseUrl && supabaseAnonKey && window.supabase) {
           sbClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+          sbClient.auth.onAuthStateChange((event) => {
+            if (event === 'PASSWORD_RECOVERY') {
+              document.getElementById('app-screen').classList.add('hidden');
+              document.getElementById('login-screen').classList.remove('hidden');
+              document.getElementById('login-form').classList.add('hidden');
+              document.getElementById('register-form').classList.add('hidden');
+              document.getElementById('forgot-password-form').classList.add('hidden');
+              document.getElementById('new-password-form').classList.remove('hidden');
+            }
+          });
         }
       } catch (e) {
         console.warn('Supabase não configurado neste ambiente; usando armazenamento local (localStorage).');

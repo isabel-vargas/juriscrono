@@ -608,13 +608,7 @@
           </div>
 
           <div id="modal-video-wrapper" class="w-full rounded-xl overflow-hidden border border-slate-300 bg-slate-950 aspect-video">
-            <iframe id="modal-video-iframe"
-              class="w-full h-full"
-              src=""
-              title="Videoaula do YouTube"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              referrerpolicy="strict-origin-when-cross-origin"
-              allowfullscreen></iframe>
+            <iframe id="modal-video-iframe" width="560" height="315" src="https://www.youtube.com/embed/EVFlFNvvzqg?si=2qBUbVNKxf24e1N-" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen class="w-full h-full"></iframe>
           </div>
           <p id="modal-video-fallback" class="hidden text-xs text-slate-500">
             Vídeo indisponível para incorporação direta. Use o botão acima para abrir no YouTube.
@@ -949,7 +943,7 @@
       if (!url) return '';
       const id = extractYouTubeId(url);
       if (id) {
-        return `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&enablejsapi=1`;
+        return `https://www.youtube.com/embed/${id}`;
       }
       return url.split('?')[0];
     }

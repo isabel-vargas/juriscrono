@@ -963,11 +963,15 @@
       const blobMatch = trimmed.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/([^\/]+)\/(.+)$/i);
       if (blobMatch) {
         const [, owner, repo, branch, path] = blobMatch;
-        return `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`;
+        const rawPdf = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`;
+        return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(rawPdf)}`;
       }
       const rawMatch = trimmed.match(/^https?:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)\/(.+)$/i);
       if (rawMatch) {
-        return trimmed;
+        return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(trimmed)}`;
+      }
+      if (/\.pdf(\?|#|$)/i.test(trimmed) && !trimmed.includes('docs.google.com/gview')) {
+        return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(trimmed)}`;
       }
       return toDrivePreviewUrl(trimmed);
     }
@@ -1777,21 +1781,23 @@
       const toggleSlidesBtn = document.getElementById('toggle-slides-btn');
       const toggleSlidesLabel = document.getElementById('toggle-slides-label');
 
-      // Começa recolhido ao trocar de aula e carrega sob demanda (ou ao clicar em Visualizar Aqui)
-      slidesWrapper.classList.add('hidden');
-      slidesIframe.src = '';
-      toggleSlidesLabel.textContent = 'Visualizar Aqui';
-
       if (lesson.slidesUrl) {
+        const viewerUrl = resolveSlidesViewerUrl(lesson.slidesUrl);
         slidesBtn.href = normalizeSlidesLinkUrl(lesson.slidesUrl);
         slidesBtn.classList.remove('opacity-50', 'pointer-events-none');
         toggleSlidesBtn.disabled = false;
         toggleSlidesBtn.classList.remove('opacity-50', 'pointer-events-none');
+        slidesIframe.src = viewerUrl;
+        slidesWrapper.classList.remove('hidden');
+        toggleSlidesLabel.textContent = 'Ocultar Slides';
       } else {
         slidesBtn.href = '#';
         slidesBtn.classList.add('opacity-50', 'pointer-events-none');
         toggleSlidesBtn.disabled = true;
         toggleSlidesBtn.classList.add('opacity-50', 'pointer-events-none');
+        slidesWrapper.classList.add('hidden');
+        slidesIframe.src = '';
+        toggleSlidesLabel.textContent = 'Visualizar Aqui';
       }
 
       document.getElementById('modal-legal-text').textContent = lesson.legalText || '';

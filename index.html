@@ -278,7 +278,7 @@
       <section id="view-schedule" class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 class="text-2xl font-extrabold text-royal">Aulas Programadas (public.aulas)</h2>
+            <h2 class="text-2xl font-extrabold text-royal">Aulas Programadas <span id="lessons-source-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-royal/10 text-royal align-middle ml-2">Seed local</span></h2>
             <p class="text-sm text-slate-600 mt-0.5">
               Data de referência atual: <strong id="current-date-label" class="text-royal"></strong> — alunos veem aulas até a data atual; administradores veem todas.
             </p>
@@ -1135,13 +1135,27 @@
       };
     }
 
+    let lastDbSource = 'seed';
+
     async function syncFromSupabase() {
+      if (!sbClient && typeof initSupabase === 'function') {
+        await initSupabase();
+      }
       if (!sbClient) return;
       try {
         const { data: dbAulas, error: lErr } = await sbClient
           .from('aulas')
           .select('*')
-          .order('data', { ascending: true });
+          .order('dia', { ascending: true });
+
+        if (lErr) {
+          console.warn('Erro ao consultar public.aulas:', lErr.message, lErr);
+          const fb = document.getElementById('admin-feedback');
+          if (fb && currentUser && currentUser.role === 'admin') {
+            fb.className = 'text-sm font-medium text-rose-700';
+            fb.textContent = `Erro ao ler public.aulas: ${lErr.message}`;
+          }
+        }
 
         let questionsByDia = {};
         const { data: dbQuestoes, error: qErr } = await sbClient
@@ -1168,6 +1182,7 @@
         }
 
         if (!lErr && Array.isArray(dbAulas) && dbAulas.length > 0) {
+          lastDbSource = 'supabase';
           const seedMap = new Map(SEED_AULAS_02_35.map(s => [s.dia, s]));
           lessons = dbAulas.map(row => {
             const fallback = seedMap.get(row.dia);
@@ -1194,6 +1209,7 @@
             };
           });
         } else {
+          lastDbSource = 'seed';
           lessons = SEED_AULAS_02_35.map(l => ({ ...l }));
         }
 
@@ -1622,6 +1638,13 @@
 
     function renderLessons() {
       const refDate = getEffectiveDate();
+      const srcBadge = document.getElementById('lessons-source-badge');
+      if (srcBadge) {
+        srcBadge.textContent = lastDbSource === 'supabase' ? 'Supabase (public.aulas)' : 'Fallback local (seed)';
+        srcBadge.className = lastDbSource === 'supabase'
+          ? 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 align-middle ml-2'
+          : 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 align-middle ml-2';
+      }
       document.getElementById('current-date-label').textContent = formatDateBR(refDate);
       const grid = document.getElementById('lessons-grid');
       grid.innerHTML = '';
@@ -2250,7 +2273,7 @@
       return sbClient;
     }
 
-    initSupabase();
+    const sbReadyPromise = initSupabase();
 
     document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState === 'visible' && currentUser && isSessionExpired()) {

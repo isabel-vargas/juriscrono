@@ -3979,7 +3979,7 @@
 
       // Fallback local (caso não esteja conectado ao Supabase)
       fb.className = 'text-xs font-semibold text-amber-700';
-      fb.textContent = 'Recuperação por e-mail requer o Supabase conectado. No modo local, peça ao Admin para recriar o usuário.';
+      fb.textContent = 'Se a conta usa senha direta no banco (verify_local_login), o Admin pode redefini-la via SQL (upsert_local_user).';
     });
 
     document.getElementById('new-password-form').addEventListener('submit', async (e) => {
@@ -4106,33 +4106,56 @@
         await initSupabase();
       }
 
-      if (sbClient && sbClient.auth) {
+      if (sbClient) {
         feedback.className = 'text-xs font-semibold text-royal';
-        feedback.textContent = 'Autenticando no Supabase...';
+        feedback.textContent = 'Verificando credenciais no banco...';
         feedback.classList.remove('hidden');
 
-        const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
-        if (error || !data || !data.user) {
-          feedback.className = 'text-xs font-semibold text-rose-600';
-          feedback.textContent = error ? `Falha no login: ${error.message}` : 'E-mail ou senha inválidos.';
-          feedback.classList.remove('hidden');
+        // 1. Tenta login direto via RPC no banco (authorized_users + bcrypt)
+        const { data: rpcData, error: rpcError } = await sbClient.rpc('verify_local_login', {
+          p_email: email,
+          p_password: password
+        });
+
+        if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
+          const row = rpcData[0];
+          const profile = {
+            email: (row.email || email).toLowerCase(),
+            name: row.name || email,
+            role: row.role || 'student'
+          };
+          feedback.classList.add('hidden');
+          startSession(profile);
+          await syncFromSupabase();
+          renderLessons();
+          renderScores();
           return;
         }
 
-        const profile = await resolveSupabaseProfile(data.user);
-        if (profile && profile.blocked) {
-          await sbClient.auth.signOut();
-          feedback.className = 'text-xs font-semibold text-rose-600';
-          feedback.textContent = profile.reason;
-          feedback.classList.remove('hidden');
-          return;
+        // 2. Fallback para Supabase Auth caso o usuário exista apenas em auth.users
+        if (sbClient.auth) {
+          const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+          if (!error && data && data.user) {
+            const profile = await resolveSupabaseProfile(data.user);
+            if (profile && profile.blocked) {
+              await sbClient.auth.signOut();
+              feedback.className = 'text-xs font-semibold text-rose-600';
+              feedback.textContent = profile.reason;
+              feedback.classList.remove('hidden');
+              return;
+            }
+            feedback.classList.add('hidden');
+            startSession(profile);
+            await syncFromSupabase();
+            renderLessons();
+            renderScores();
+            return;
+          }
         }
 
-        feedback.classList.add('hidden');
-        startSession(profile);
-        await syncFromSupabase();
-        renderLessons();
-        renderScores();
+        feedback.className = 'text-xs font-semibold text-rose-600';
+        feedback.textContent = 'E-mail ou senha inválidos.';
+        feedback.classList.remove('hidden');
         return;
       }
 

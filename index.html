@@ -957,6 +957,32 @@
       return url.split('?')[0];
     }
 
+    function resolveSlidesViewerUrl(url) {
+      if (!url) return '';
+      const trimmed = String(url).trim();
+      const blobMatch = trimmed.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/([^\/]+)\/(.+)$/i);
+      if (blobMatch) {
+        const [, owner, repo, branch, path] = blobMatch;
+        return `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`;
+      }
+      const rawMatch = trimmed.match(/^https?:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)\/(.+)$/i);
+      if (rawMatch) {
+        return trimmed;
+      }
+      return toDrivePreviewUrl(trimmed);
+    }
+
+    function normalizeSlidesLinkUrl(url) {
+      if (!url) return '';
+      const trimmed = String(url).trim();
+      const rawMatch = trimmed.match(/^https?:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)\/(.+)$/i);
+      if (rawMatch) {
+        const [, owner, repo, branch, path] = rawMatch;
+        return `https://github.com/${owner}/${repo}/blob/${branch}/${path}`;
+      }
+      return trimmed;
+    }
+
     function toDrivePreviewUrl(url) {
       if (!url) return '';
       const fileMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
@@ -1203,8 +1229,8 @@
               videoTitle: `Videoaula — Dia ${row.dia}`,
               videoUrl: row.video_sugerido || '',
               watchUrl: row.video_sugerido || '',
-              slidesTitle: '',
-              slidesUrl: '',
+              slidesTitle: row.slides_title || (fallback && fallback.slidesTitle) || '',
+              slidesUrl: row.slides_url || (fallback && fallback.slidesUrl) || '',
               quiz: (Array.isArray(dbQuiz) && dbQuiz.length > 0) ? dbQuiz : ((fallback && fallback.quiz) || [])
             };
           });
@@ -1757,7 +1783,7 @@
       toggleSlidesLabel.textContent = 'Visualizar Aqui';
 
       if (lesson.slidesUrl) {
-        slidesBtn.href = lesson.slidesUrl;
+        slidesBtn.href = normalizeSlidesLinkUrl(lesson.slidesUrl);
         slidesBtn.classList.remove('opacity-50', 'pointer-events-none');
         toggleSlidesBtn.disabled = false;
         toggleSlidesBtn.classList.remove('opacity-50', 'pointer-events-none');
@@ -1840,7 +1866,7 @@
       const label = document.getElementById('toggle-slides-label');
 
       if (wrapper.classList.contains('hidden')) {
-        iframe.src = toDrivePreviewUrl(lesson.slidesUrl);
+        iframe.src = resolveSlidesViewerUrl(lesson.slidesUrl);
         wrapper.classList.remove('hidden');
         label.textContent = 'Ocultar Slides';
       } else {
@@ -2016,7 +2042,7 @@
       document.getElementById('manual-video-title').value = lesson.videoTitle || '';
       document.getElementById('manual-video-url').value = lesson.watchUrl || lesson.videoUrl || '';
       document.getElementById('manual-slides-title').value = lesson.slidesTitle || '';
-      document.getElementById('manual-slides-url').value = lesson.slidesUrl || '';
+      document.getElementById('manual-slides-url').value = normalizeSlidesLinkUrl(lesson.slidesUrl || '');
       document.getElementById('manual-legal-ref').value = lesson.legalText || '';
 
       const articlesText = Array.isArray(lesson.legalArticles)
@@ -2143,7 +2169,7 @@
               })
             });
             if (putResp.ok) {
-              slidesUrl = prep.url || `/${prep.path}`;
+              slidesUrl = prep.rawUrl || prep.url || `/${prep.path}`;
               pdfMsg = `PDF enviado direto ao GitHub (${prep.path}).`;
             } else {
               const errText = await putResp.text().catch(() => '');
@@ -2163,6 +2189,7 @@
         ? [{ label: linkLabel || "Acessar norma oficial", url: linkUrl }]
         : [];
 
+      const finalSlidesUrl = slidesUrl || (existingLesson && existingLesson.slidesUrl) || '';
       const updatedLesson = {
         ...(existingLesson || {}),
         title,
@@ -2176,7 +2203,7 @@
         videoUrl: rawVideoUrl,
         watchUrl: rawVideoUrl,
         slidesTitle,
-        slidesUrl,
+        slidesUrl: finalSlidesUrl,
         quiz: (existingLesson && Array.isArray(existingLesson.quiz)) ? existingLesson.quiz : []
       };
 
@@ -2205,11 +2232,20 @@
         };
 
         let dbErr = null;
+        const payloadWithSlides = finalSlidesUrl
+          ? { ...payload, slides_url: finalSlidesUrl, slides_title: slidesTitle }
+          : payload;
         if (existingLesson && existingLesson.id) {
-          const res = await sbClient.from('aulas').update(payload).eq('id', existingLesson.id);
+          let res = await sbClient.from('aulas').update(payloadWithSlides).eq('id', existingLesson.id);
+          if (res.error && /column/i.test(res.error.message || '')) {
+            res = await sbClient.from('aulas').update(payload).eq('id', existingLesson.id);
+          }
           dbErr = res.error;
         } else {
-          const res = await sbClient.from('aulas').upsert(payload, { onConflict: 'dia' });
+          let res = await sbClient.from('aulas').upsert(payloadWithSlides, { onConflict: 'dia' });
+          if (res.error && /column/i.test(res.error.message || '')) {
+            res = await sbClient.from('aulas').upsert(payload, { onConflict: 'dia' });
+          }
           dbErr = res.error;
         }
 

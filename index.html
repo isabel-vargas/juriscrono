@@ -278,7 +278,7 @@
       <section id="view-schedule" class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 class="text-2xl font-extrabold text-royal">Aulas Programadas (Banco Supabase)</h2>
+            <h2 class="text-2xl font-extrabold text-royal">Aulas Programadas (public.aulas)</h2>
             <p class="text-sm text-slate-600 mt-0.5">
               Data de referência atual: <strong id="current-date-label" class="text-royal"></strong> — alunos veem aulas até a data atual; administradores veem todas.
             </p>
@@ -608,7 +608,15 @@
           </div>
 
           <div id="modal-video-wrapper" class="w-full rounded-xl overflow-hidden border border-slate-300 bg-slate-950 aspect-video">
-            <iframe id="modal-video-iframe" width="560" height="315" src="https://www.youtube.com/embed/EVFlFNvvzqg?si=2qBUbVNKxf24e1N-" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen class="w-full h-full"></iframe>
+            <iframe id="modal-video-iframe"
+              width="560" height="315"
+              class="w-full h-full"
+              src=""
+              title="YouTube video player"
+              frameborder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen></iframe>
           </div>
           <p id="modal-video-fallback" class="hidden text-xs text-slate-500">
             Vídeo indisponível para incorporação direta. Use o botão acima para abrir no YouTube.
@@ -1129,29 +1137,56 @@
     async function syncFromSupabase() {
       if (!sbClient) return;
       try {
-        const { data: dbLessons, error: lErr } = await sbClient
-          .from('lessons')
+        const { data: dbAulas, error: lErr } = await sbClient
+          .from('aulas')
           .select('*')
-          .order('release_date', { ascending: true });
-        if (!lErr && Array.isArray(dbLessons)) {
-          lessons = dbLessons.map(row => ({
+          .order('data', { ascending: true });
+
+        let questionsByDia = {};
+        const { data: dbQuestoes, error: qErr } = await sbClient
+          .from('quiz_questoes')
+          .select('*')
+          .order('numero_questao', { ascending: true });
+        if (!qErr && Array.isArray(dbQuestoes)) {
+          dbQuestoes.forEach(q => {
+            const diaKey = q.aula_dia;
+            if (!questionsByDia[diaKey]) questionsByDia[diaKey] = [];
+            const opts = Array.isArray(q.options) ? q.options : [];
+            const letterMap = { A: 0, B: 1, C: 2, D: 3 };
+            const ansIdx = letterMap[String(q.correct_answer || 'A').toUpperCase()] ?? 0;
+            const correctText = opts[ansIdx] || q.correct_answer || '';
+            questionsByDia[diaKey].push({
+              numero: q.numero_questao,
+              question: q.question,
+              options: opts,
+              correctLetter: q.correct_answer,
+              correctAnswer: correctText,
+              explanation: q.explanation || ''
+            });
+          });
+        }
+
+        if (!lErr && Array.isArray(dbAulas)) {
+          lessons = dbAulas.map(row => ({
             id: row.id,
-            title: row.title,
-            subject: row.subject,
-            releaseDate: row.release_date,
-            summary: row.summary || '',
-            legalText: row.legal_text || '',
-            legalArticles: row.legal_articles || [],
-            legalLinks: row.legal_links || [],
-            videoTitle: row.video_title || '',
-            videoUrl: row.video_url || '',
-            watchUrl: row.watch_url || row.video_url || '',
-            slidesTitle: row.slides_title || '',
-            slidesUrl: row.slides_url || '',
-            quizUrl: row.quiz_url || '',
-            quiz: row.quiz || []
+            dia: row.dia,
+            diaSemana: row.dia_semana || '',
+            title: `Dia ${row.dia} — ${row.tema || row.disciplina}`,
+            tema: row.tema || '',
+            subject: row.disciplina || '',
+            releaseDate: row.data,
+            dataFormatada: row.data_formatada || formatDateBR(row.data),
+            summary: row.conteudo || '',
+            legalText: row.leitura_legal || '',
+            legalArticles: [],
+            legalLinks: [],
+            videoTitle: `Videoaula — Dia ${row.dia}`,
+            videoUrl: row.video_sugerido || '',
+            watchUrl: row.video_sugerido || '',
+            slidesTitle: '',
+            slidesUrl: '',
+            quiz: questionsByDia[row.dia] || []
           }));
-          
         }
 
         if (currentUser && currentUser.email) {
@@ -2058,33 +2093,42 @@
         quiz: (existingLesson && Array.isArray(existingLesson.quiz)) ? existingLesson.quiz : []
       };
 
-      // 2. Salva/Atualiza no Supabase
+      // 2. Salva/Atualiza em public.aulas no Supabase
       let dbMsg = 'Erro: Supabase não conectado.';
       if (sbClient) {
+        const diaNum = existingLesson && existingLesson.dia
+          ? existingLesson.dia
+          : (lessons.reduce((maxD, l) => Math.max(maxD, Number(l.dia) || 0), 1) + 1);
+        const dtObj = releaseDate ? new Date(`${releaseDate}T12:00:00`) : new Date();
+        const diasSemana = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+        const diaSemanaStr = (existingLesson && existingLesson.diaSemana) || diasSemana[dtObj.getDay()] || 'Segunda-feira';
+        const dataFormatadaStr = formatDateBR(releaseDate);
+        const legalFull = rawLegalBody ? `${legalText} — ${rawLegalBody.replace(/\n+/g, ' ')}` : legalText;
+
         const payload = {
-          title: updatedLesson.title,
-          subject: updatedLesson.subject,
-          release_date: updatedLesson.releaseDate,
-          summary: updatedLesson.summary,
-          legal_text: updatedLesson.legalText,
-          legal_articles: updatedLesson.legalArticles,
-          legal_links: updatedLesson.legalLinks,
-          video_title: updatedLesson.videoTitle,
-          video_url: updatedLesson.videoUrl,
-          watch_url: updatedLesson.watchUrl,
-          slides_title: updatedLesson.slidesTitle,
-          slides_url: updatedLesson.slidesUrl,
-          quiz: updatedLesson.quiz
+          dia: diaNum,
+          dia_semana: diaSemanaStr,
+          data: releaseDate,
+          data_formatada: dataFormatadaStr,
+          disciplina: subject,
+          tema: title,
+          conteudo: summary,
+          leitura_legal: legalFull,
+          video_sugerido: rawVideoUrl
         };
 
         let dbErr = null;
         if (existingLesson && existingLesson.id) {
-          const res = await sbClient.from('lessons').update(payload).eq('id', existingLesson.id);
+          const res = await sbClient.from('aulas').update(payload).eq('id', existingLesson.id);
           dbErr = res.error;
         } else {
-          const res = await sbClient.from('lessons').upsert(payload, { onConflict: 'title' });
+          const res = await sbClient.from('aulas').upsert(payload, { onConflict: 'dia' });
           dbErr = res.error;
         }
+
+        updatedLesson.dia = diaNum;
+        updatedLesson.diaSemana = diaSemanaStr;
+        updatedLesson.dataFormatada = dataFormatadaStr;
 
         if (dbErr) {
           feedback.className = 'text-sm font-semibold text-rose-700';

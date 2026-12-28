@@ -938,7 +938,7 @@
       const patterns = [
         /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/,
         /youtube-nocookie\.com\/embed\/([a-zA-Z0-9_-]{11})/,
-        /youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})/,
+        /youtube\.com\/(?:watch\?.*v=|shorts\/|live\/)([a-zA-Z0-9_-]{11})/,
         /youtu\.be\/([a-zA-Z0-9_-]{11})/
       ];
       for (const regex of patterns) {
@@ -1728,6 +1728,21 @@
       document.getElementById('modal-summary').textContent = lesson.summary;
       document.getElementById('modal-video-title').textContent = lesson.videoTitle || 'Videoaula';
       document.getElementById('modal-youtube-watch-btn').href = deriveWatchUrl(lesson);
+      const videoIframe = document.getElementById('modal-video-iframe');
+      const videoWrapper = document.getElementById('modal-video-wrapper');
+      const videoFallback = document.getElementById('modal-video-fallback');
+      const embedUrl = sanitizeEmbedUrl(lesson.watchUrl || lesson.videoUrl || '');
+      if (videoIframe && videoWrapper && videoFallback) {
+        if (embedUrl) {
+          videoIframe.src = embedUrl;
+          videoWrapper.classList.remove('hidden');
+          videoFallback.classList.add('hidden');
+        } else {
+          videoIframe.src = '';
+          videoWrapper.classList.add('hidden');
+          videoFallback.classList.remove('hidden');
+        }
+      }
 
       document.getElementById('modal-slides-title').textContent = lesson.slidesTitle || 'Material em PDF';
       const slidesBtn = document.getElementById('modal-slides-btn');
@@ -1838,6 +1853,8 @@
     function closeLessonModal() {
       const slidesIframe = document.getElementById('modal-slides-iframe');
       if (slidesIframe) slidesIframe.src = '';
+      const videoIframe = document.getElementById('modal-video-iframe');
+      if (videoIframe) videoIframe.src = '';
       document.getElementById('lesson-modal').classList.add('hidden');
     }
 

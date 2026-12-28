@@ -333,6 +333,8 @@
           </div>
 
           <form id="manual-lesson-form" class="space-y-4">
+            <input id="manual-lesson-edit-index" type="hidden" value="" />
+            <input id="manual-lesson-original-title" type="hidden" value="" />
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Título da Aula *</label>
@@ -412,17 +414,50 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3 pt-1">
-              <button type="submit"
+              <button type="submit" id="manual-lesson-submit-btn"
                 class="px-5 py-2.5 bg-royal text-white font-bold rounded-lg hover:bg-indigo-900 transition text-sm flex items-center gap-2 shadow-sm">
-                <i class="fa-solid fa-floppy-disk"></i> Adicionar Aula ao Cronograma
+                <i class="fa-solid fa-floppy-disk"></i> <span id="manual-lesson-submit-label">Adicionar Aula ao Cronograma</span>
               </button>
-              <button type="reset"
+              <button type="button" id="manual-lesson-cancel-edit-btn" onclick="cancelEditLesson()"
+                class="hidden px-4 py-2.5 bg-amber-100 text-amber-900 font-semibold rounded-lg hover:bg-amber-200 transition text-sm">
+                Cancelar Edição
+              </button>
+              <button type="button" onclick="resetManualLessonForm()"
                 class="px-4 py-2.5 bg-slate-100 text-slate-700 font-semibold rounded-lg hover:bg-slate-200 transition text-sm">
                 Limpar Campos
               </button>
               <span id="manual-lesson-feedback" class="text-sm font-medium"></span>
             </div>
           </form>
+        </div>
+
+        <!-- Lista de Aulas Cadastradas (Editar Manualmente) -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-lg font-bold text-royal flex items-center gap-2">
+                <i class="fa-solid fa-pen-to-square text-mustard"></i> Aulas Cadastradas (Editar)
+              </h3>
+              <p class="text-xs text-slate-600 mt-0.5">Clique em Editar para carregar os dados da aula no formulário acima e atualizar no Supabase.</p>
+            </div>
+            <button type="button" onclick="syncFromSupabase().then(() => { renderLessons(); renderAdminLessonsList(); })"
+              class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-lg text-xs transition flex items-center gap-1.5">
+              <i class="fa-solid fa-rotate"></i> Atualizar Lista
+            </button>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider">
+                  <th class="p-3 font-bold">Título</th>
+                  <th class="p-3 font-bold">Disciplina</th>
+                  <th class="p-3 font-bold">Data</th>
+                  <th class="p-3 font-bold text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="admin-lessons-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+            </table>
+          </div>
         </div>
 
         <!-- Backup / Importação em Lote (JSON - Opcional) -->
@@ -1401,8 +1436,87 @@
       });
     }
 
+
+    // === Controle de Tempo de Sessão (10 minutos de inatividade) + Persistência no F5 ===
+    const SESSION_TIMEOUT_MS = 10 * 60 * 1000;
+    const SESSION_LAST_ACTIVE_KEY = 'jc_session_last_active';
+    const SESSION_USER_KEY = 'jc_session_user';
+    let sessionTimeoutTimer = null;
+
+    function saveSessionUser(user) {
+      try {
+        localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+      } catch (e) {}
+    }
+
+    function loadSessionUser() {
+      try {
+        const raw = localStorage.getItem(SESSION_USER_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return (parsed && parsed.email) ? parsed : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function clearSessionUser() {
+      try {
+        localStorage.removeItem(SESSION_USER_KEY);
+        localStorage.removeItem(SESSION_LAST_ACTIVE_KEY);
+      } catch (e) {}
+    }
+
+    function clearSessionTimer() {
+      if (sessionTimeoutTimer) {
+        clearTimeout(sessionTimeoutTimer);
+        sessionTimeoutTimer = null;
+      }
+    }
+
+    function recordSessionActivity() {
+      if (!currentUser) return;
+      try {
+        localStorage.setItem(SESSION_LAST_ACTIVE_KEY, String(Date.now()));
+      } catch (e) {}
+      resetSessionTimer();
+    }
+
+    function resetSessionTimer() {
+      clearSessionTimer();
+      if (!currentUser) return;
+      sessionTimeoutTimer = setTimeout(async () => {
+        if (!currentUser) return;
+        await logout();
+        const feedback = document.getElementById('login-feedback');
+        if (feedback) {
+          feedback.className = 'text-xs font-semibold text-amber-700';
+          feedback.textContent = 'Sua sessão expirou após 10 minutos de inatividade. Entre novamente.';
+          feedback.classList.remove('hidden');
+        }
+      }, SESSION_TIMEOUT_MS);
+    }
+
+    function isSessionExpired() {
+      try {
+        const last = Number(localStorage.getItem(SESSION_LAST_ACTIVE_KEY) || 0);
+        if (!last) return false;
+        return (Date.now() - last) >= SESSION_TIMEOUT_MS;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(evt => {
+      window.addEventListener(evt, () => {
+        if (currentUser) recordSessionActivity();
+      }, { passive: true });
+    });
+
     function startSession(user) {
       currentUser = user;
+      saveSessionUser(user);
+      recordSessionActivity();
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app-screen').classList.remove('hidden');
       document.getElementById('user-badge').textContent = `${user.name} (${user.role === 'admin' ? 'Admin' : 'Aluno'})`;
@@ -1435,6 +1549,8 @@
     }
 
     async function logout() {
+      clearSessionTimer();
+      clearSessionUser();
       if (sbClient && sbClient.auth) {
         try { await sbClient.auth.signOut(); } catch (e) {}
       }
@@ -1460,7 +1576,7 @@
       activeBtn.classList.remove('border-transparent', 'text-indigo-200');
       activeBtn.classList.add('border-mustard', 'text-mustard');
       if (tab === 'scores') renderScores();
-      if (tab === 'admin') renderAdminUsers();
+      if (tab === 'admin') { renderAdminUsers(); renderAdminLessonsList(); }
     }
 
     function renderLessons() {
@@ -1745,8 +1861,94 @@
       });
     }
 
+    function renderAdminLessonsList() {
+      const tbody = document.getElementById('admin-lessons-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      if (!Array.isArray(lessons) || lessons.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-500 text-xs">Nenhuma aula cadastrada no banco.</td></tr>`;
+        return;
+      }
+
+      lessons.forEach((lesson, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50';
+        const firstArticle = Array.isArray(lesson.legalArticles) && lesson.legalArticles[0] ? lesson.legalArticles[0].text : '';
+        const firstLink = Array.isArray(lesson.legalLinks) && lesson.legalLinks[0] ? lesson.legalLinks[0] : null;
+        tr.innerHTML = `
+          <td class="p-3 font-medium text-slate-900">${lesson.title || ''}</td>
+          <td class="p-3 text-slate-700">${lesson.subject || ''}</td>
+          <td class="p-3 text-xs text-slate-600">${formatDateBR(lesson.releaseDate || '')}</td>
+          <td class="p-3 text-right">
+            <button type="button" onclick="editLesson(${idx})"
+              class="px-3 py-1.5 rounded-lg bg-royal/10 hover:bg-royal/20 text-royal text-xs font-bold transition inline-flex items-center gap-1">
+              <i class="fa-solid fa-pen"></i> Editar
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function editLesson(idx) {
+      const lesson = lessons[idx];
+      if (!lesson) return;
+
+      document.getElementById('manual-lesson-edit-index').value = String(idx);
+      document.getElementById('manual-lesson-original-title').value = lesson.title || '';
+      document.getElementById('manual-lesson-title').value = lesson.title || '';
+      document.getElementById('manual-lesson-subject').value = lesson.subject || '';
+      document.getElementById('manual-lesson-date').value = lesson.releaseDate || '';
+      document.getElementById('manual-lesson-summary').value = lesson.summary || '';
+      document.getElementById('manual-video-title').value = lesson.videoTitle || '';
+      document.getElementById('manual-video-url').value = lesson.watchUrl || lesson.videoUrl || '';
+      document.getElementById('manual-slides-title').value = lesson.slidesTitle || '';
+      document.getElementById('manual-slides-url').value = lesson.slidesUrl || '';
+      document.getElementById('manual-legal-ref').value = lesson.legalText || '';
+
+      const articlesText = Array.isArray(lesson.legalArticles)
+        ? lesson.legalArticles.map(a => a.text || '').filter(Boolean).join('\n\n')
+        : '';
+      document.getElementById('manual-legal-articles').value = articlesText;
+
+      const firstLink = Array.isArray(lesson.legalLinks) && lesson.legalLinks[0] ? lesson.legalLinks[0] : null;
+      document.getElementById('manual-legal-link-label').value = firstLink ? (firstLink.label || '') : '';
+      document.getElementById('manual-legal-link-url').value = firstLink ? (firstLink.url || '') : '';
+
+      document.getElementById('manual-lesson-submit-label').textContent = 'Salvar Alterações da Aula';
+      document.getElementById('manual-lesson-cancel-edit-btn').classList.remove('hidden');
+
+      const fb = document.getElementById('manual-lesson-feedback');
+      fb.className = 'text-sm font-semibold text-amber-800';
+      fb.textContent = `Editando "${lesson.title}". Altere os campos e clique em "Salvar Alterações da Aula".`;
+
+      document.getElementById('manual-lesson-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function cancelEditLesson() {
+      resetManualLessonForm();
+      const fb = document.getElementById('manual-lesson-feedback');
+      fb.className = 'text-sm font-medium text-slate-600';
+      fb.textContent = 'Edição cancelada.';
+    }
+
+    function resetManualLessonForm() {
+      document.getElementById('manual-lesson-form').reset();
+      document.getElementById('manual-lesson-edit-index').value = '';
+      document.getElementById('manual-lesson-original-title').value = '';
+      document.getElementById('manual-lesson-submit-label').textContent = 'Adicionar Aula ao Cronograma';
+      document.getElementById('manual-lesson-cancel-edit-btn').classList.add('hidden');
+    }
+
     document.getElementById('manual-lesson-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const editIdxRaw = document.getElementById('manual-lesson-edit-index').value;
+      const isEditing = editIdxRaw !== '' && !Number.isNaN(Number(editIdxRaw));
+      const editIdx = isEditing ? Number(editIdxRaw) : -1;
+      const existingLesson = isEditing && lessons[editIdx] ? lessons[editIdx] : null;
+      const originalTitle = document.getElementById('manual-lesson-original-title').value.trim();
+
       const title = document.getElementById('manual-lesson-title').value.trim();
       const subject = document.getElementById('manual-lesson-subject').value.trim();
       const releaseDate = document.getElementById('manual-lesson-date').value;
@@ -1764,7 +1966,7 @@
 
       const feedback = document.getElementById('manual-lesson-feedback');
       feedback.className = 'text-sm font-semibold text-royal';
-      feedback.textContent = `Salvando aula "${title}"...`;
+      feedback.textContent = isEditing ? `Atualizando aula "${title}"...` : `Salvando aula "${title}"...`;
 
       let accessToken = '';
       if (sbClient && sbClient.auth) {
@@ -1810,7 +2012,8 @@
         ? [{ label: linkLabel || "Acessar norma oficial", url: linkUrl }]
         : [];
 
-      const newLesson = {
+      const updatedLesson = {
+        ...(existingLesson || {}),
         title,
         subject,
         releaseDate,
@@ -1823,42 +2026,55 @@
         watchUrl: rawVideoUrl,
         slidesTitle,
         slidesUrl,
-        quiz: []
+        quiz: (existingLesson && Array.isArray(existingLesson.quiz)) ? existingLesson.quiz : []
       };
 
-      // 2. Salva TODOS os dados da aula (inclusive o link do PDF) no Supabase
+      // 2. Salva/Atualiza no Supabase
       let dbMsg = 'Erro: Supabase não conectado.';
       if (sbClient) {
-        const { error: dbErr } = await sbClient.from('lessons').upsert({
-          title: newLesson.title,
-          subject: newLesson.subject,
-          release_date: newLesson.releaseDate,
-          summary: newLesson.summary,
-          legal_text: newLesson.legalText,
-          legal_articles: newLesson.legalArticles,
-          legal_links: newLesson.legalLinks,
-          video_title: newLesson.videoTitle,
-          video_url: newLesson.videoUrl,
-          watch_url: newLesson.watchUrl,
-          slides_title: newLesson.slidesTitle,
-          slides_url: newLesson.slidesUrl,
-          quiz: newLesson.quiz
-        }, { onConflict: 'title' });
+        const payload = {
+          title: updatedLesson.title,
+          subject: updatedLesson.subject,
+          release_date: updatedLesson.releaseDate,
+          summary: updatedLesson.summary,
+          legal_text: updatedLesson.legalText,
+          legal_articles: updatedLesson.legalArticles,
+          legal_links: updatedLesson.legalLinks,
+          video_title: updatedLesson.videoTitle,
+          video_url: updatedLesson.videoUrl,
+          watch_url: updatedLesson.watchUrl,
+          slides_title: updatedLesson.slidesTitle,
+          slides_url: updatedLesson.slidesUrl,
+          quiz: updatedLesson.quiz
+        };
+
+        let dbErr = null;
+        if (existingLesson && existingLesson.id) {
+          const res = await sbClient.from('lessons').update(payload).eq('id', existingLesson.id);
+          dbErr = res.error;
+        } else {
+          const res = await sbClient.from('lessons').upsert(payload, { onConflict: 'title' });
+          dbErr = res.error;
+        }
 
         if (dbErr) {
           dbMsg = `Erro ao salvar no banco: ${dbErr.message}`;
         } else {
-          dbMsg = 'Salva no banco Supabase.';
+          dbMsg = isEditing ? 'Aula atualizada no banco Supabase.' : 'Salva no banco Supabase.';
         }
       }
 
-      lessons.push(newLesson);
-
+      if (isEditing && editIdx >= 0) {
+        lessons[editIdx] = updatedLesson;
+      } else {
+        lessons.push(updatedLesson);
+      }
 
       renderLessons();
-      document.getElementById('manual-lesson-form').reset();
+      renderAdminLessonsList();
+      resetManualLessonForm();
       feedback.className = 'text-sm font-semibold text-emerald-700';
-      feedback.textContent = `Aula "${title}" concluída! ${dbMsg} ${pdfMsg}`.trim();
+      feedback.textContent = `${isEditing ? 'Alterações salvas' : 'Aula adicionada'} ("${title}")! ${dbMsg} ${pdfMsg}`.trim();
     });
 
     function importScheduleJSON() {
@@ -1919,10 +2135,48 @@
       } catch (e) {
         console.warn('Supabase não configurado neste ambiente; usando armazenamento local (localStorage).');
       }
+
+      // Restaura a sessão ao recarregar a página (F5) se não estiver expirada (10 min)
+      const savedUser = loadSessionUser();
+      if (savedUser && !isSessionExpired()) {
+        startSession(savedUser);
+      } else if (sbClient && sbClient.auth && !isSessionExpired()) {
+        try {
+          const { data } = await sbClient.auth.getSession();
+          if (data && data.session && data.session.user) {
+            const profile = await resolveSupabaseProfile(data.session.user);
+            if (profile && !profile.blocked) {
+              startSession(profile);
+            }
+          }
+        } catch (e) {}
+      } else if (savedUser && isSessionExpired()) {
+        clearSessionUser();
+        const feedback = document.getElementById('login-feedback');
+        if (feedback) {
+          feedback.className = 'text-xs font-semibold text-amber-700';
+          feedback.textContent = 'Sua sessão expirou após 10 minutos de inatividade. Entre novamente.';
+          feedback.classList.remove('hidden');
+        }
+      }
+
       return sbClient;
     }
 
     initSupabase();
+
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible' && currentUser && isSessionExpired()) {
+        await logout();
+        const feedback = document.getElementById('login-feedback');
+        if (feedback) {
+          feedback.className = 'text-xs font-semibold text-amber-700';
+          feedback.textContent = 'Sua sessão expirou após 10 minutos de inatividade. Entre novamente.';
+          feedback.classList.remove('hidden');
+        }
+      }
+    });
+
 
     // === Acessibilidade: Tamanho da Fonte ===
     const FONT_SIZE_KEY = 'jc_font_scale';

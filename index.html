@@ -278,7 +278,7 @@
       <section id="view-schedule" class="space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 class="text-2xl font-extrabold text-royal">Aulas Programadas — Semanas 1, 2 e 3 (Dias 1 a 21)</h2>
+            <h2 class="text-2xl font-extrabold text-royal">Aulas Programadas (Banco Supabase)</h2>
             <p class="text-sm text-slate-600 mt-0.5">
               Data de referência atual: <strong id="current-date-label" class="text-royal"></strong> — conteúdos futuros permanecem bloqueados automaticamente.
             </p>
@@ -553,18 +553,33 @@
           <p id="modal-summary" class="text-slate-700 text-sm leading-relaxed"></p>
         </div>
 
-        <!-- Vídeo (Link Direto para o YouTube) -->
-        <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <div class="space-y-1">
-            <h4 class="font-bold text-royal text-sm uppercase tracking-wide flex items-center gap-2">
-              <i class="fa-brands fa-youtube text-red-600"></i> Videoaula
-            </h4>
-            <p id="modal-video-title" class="text-sm font-semibold text-slate-800"></p>
+        <!-- Vídeo (Player Incorporado + Link Direto para o YouTube) -->
+        <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="space-y-1">
+              <h4 class="font-bold text-royal text-sm uppercase tracking-wide flex items-center gap-2">
+                <i class="fa-brands fa-youtube text-red-600"></i> Videoaula
+              </h4>
+              <p id="modal-video-title" class="text-sm font-semibold text-slate-800"></p>
+            </div>
+            <a id="modal-youtube-watch-btn" href="#" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg text-sm transition shadow">
+              <i class="fa-brands fa-youtube text-base"></i> Assistir Videoaula no YouTube
+            </a>
           </div>
-          <a id="modal-youtube-watch-btn" href="#" target="_blank" rel="noopener noreferrer"
-            class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg text-sm transition shadow">
-            <i class="fa-brands fa-youtube text-base"></i> Assistir Videoaula no YouTube
-          </a>
+
+          <div id="modal-video-wrapper" class="w-full rounded-xl overflow-hidden border border-slate-300 bg-slate-950 aspect-video">
+            <iframe id="modal-video-iframe"
+              class="w-full h-full"
+              src=""
+              title="Videoaula do YouTube"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen></iframe>
+          </div>
+          <p id="modal-video-fallback" class="hidden text-xs text-slate-500">
+            Vídeo indisponível para incorporação direta. Use o botão acima para abrir no YouTube.
+          </p>
         </div>
 
         <!-- Slides e Leitura Legal -->
@@ -1085,7 +1100,7 @@
           .from('lessons')
           .select('*')
           .order('release_date', { ascending: true });
-        if (!lErr && Array.isArray(dbLessons) && dbLessons.length > 0) {
+        if (!lErr && Array.isArray(dbLessons)) {
           lessons = dbLessons.map(row => ({
             id: row.id,
             title: row.title,
@@ -1411,6 +1426,12 @@
       switchTab('schedule');
       renderLessons();
       renderScores();
+      if (sbClient) {
+        syncFromSupabase().then(() => {
+          renderLessons();
+          renderScores();
+        });
+      }
     }
 
     async function logout() {

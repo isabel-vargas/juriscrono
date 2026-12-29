@@ -2653,34 +2653,94 @@
         } else {
           dbMsg = isEditing ? 'Aula atualizada no banco Supabase.' : 'Salva no banco Supabase.';
           if (Array.isArray(updatedLesson.quiz) && updatedLesson.quiz.length > 0) {
-            let quizIdVal = null;
-            try {
-              const { data: quizRow } = await sbClient
-                .from('quizzes')
-                .select('id')
-                .eq('aula_dia', diaNum)
-                .order('id', { ascending: true })
-                .limit(1)
-                .maybeSingle();
-              if (quizRow && quizRow.id) quizIdVal = quizRow.id;
-            } catch (e) {}
+            let quizIdVal = (existingLesson && existingLesson.quiz_id) || null;
 
-            const qRows = updatedLesson.quiz.map((q, qi) => ({
-              ...(quizIdVal ? { quiz_id: quizIdVal } : {}),
-              aula_dia: diaNum,
-              numero_questao: Number(q.numero) || (qi + 1),
-              question: q.question || '',
-              options: Array.isArray(q.options) ? q.options : [],
-              correct_answer: q.correctLetter || 'A',
-              explanation: q.explanation || ''
-            }));
-            const { error: delQErr } = await sbClient.from('quiz_questoes').delete().eq('aula_dia', diaNum);
-            if (!delQErr) {
-              const { error: insQErr } = await sbClient.from('quiz_questoes').insert(qRows);
-              if (insQErr) {
-                dbMsg += ` (Aviso quiz: ${insQErr.message})`;
+            // 1) Tenta reaproveitar quiz_id já existente em quiz_questoes para o mesmo dia
+            if (!quizIdVal) {
+              try {
+                const { data: existingQ } = await sbClient
+                  .from('quiz_questoes')
+                  .select('quiz_id')
+                  .eq('aula_dia', diaNum)
+                  .not('quiz_id', 'is', null)
+                  .limit(1)
+                  .maybeSingle();
+                if (existingQ && existingQ.quiz_id) quizIdVal = existingQ.quiz_id;
+              } catch (e) {}
+            }
+
+            // 2) Tenta buscar em public.quizzes por aula_dia (ou lesson_id)
+            if (!quizIdVal) {
+              try {
+                const { data: quizRow } = await sbClient
+                  .from('quizzes')
+                  .select('id')
+                  .eq('aula_dia', diaNum)
+                  .order('id', { ascending: true })
+                  .limit(1)
+                  .maybeSingle();
+                if (quizRow && quizRow.id) quizIdVal = quizRow.id;
+              } catch (e) {}
+            }
+            if (!quizIdVal && existingLesson && existingLesson.id) {
+              try {
+                const { data: quizByLesson } = await sbClient
+                  .from('quizzes')
+                  .select('id')
+                  .eq('lesson_id', existingLesson.id)
+                  .order('id', { ascending: true })
+                  .limit(1)
+                  .maybeSingle();
+                if (quizByLesson && quizByLesson.id) quizIdVal = quizByLesson.id;
+              } catch (e) {}
+            }
+
+            // 3) Se ainda não existir quiz vinculado, cria um registro em public.quizzes
+            if (!quizIdVal) {
+              const candidates = [
+                { aula_dia: diaNum, titulo: `Quiz — ${title}` },
+                { aula_dia: diaNum, title: `Quiz — ${title}` },
+                { aula_dia: diaNum },
+                ...(existingLesson && existingLesson.id ? [{ lesson_id: existingLesson.id, titulo: `Quiz — ${title}` }] : [])
+              ];
+              for (const cand of candidates) {
+                try {
+                  const { data: createdQuiz, error: cErr } = await sbClient
+                    .from('quizzes')
+                    .insert(cand)
+                    .select('id')
+                    .single();
+                  if (!cErr && createdQuiz && createdQuiz.id) {
+                    quizIdVal = createdQuiz.id;
+                    break;
+                  }
+                } catch (e) {}
+              }
+            }
+
+            if (!quizIdVal) {
+              dbMsg += ' (Aviso quiz: não foi possível obter/criar quiz_id em public.quizzes para este dia.)';
+            } else {
+              const qRows = updatedLesson.quiz.map((q, qi) => ({
+                quiz_id: quizIdVal,
+                aula_dia: diaNum,
+                numero_questao: Number(q.numero) || (qi + 1),
+                question: q.question || '',
+                options: Array.isArray(q.options) ? q.options : [],
+                correct_answer: q.correctLetter || 'A',
+                explanation: q.explanation || ''
+              }));
+              const { error: delQErr } = await sbClient.from('quiz_questoes').delete().eq('aula_dia', diaNum);
+              if (delQErr) {
+                dbMsg += ` (Aviso quiz: ${delQErr.message})`;
               } else {
-                dbMsg += ` (${qRows.length} questões salvas).`;
+                const { error: insQErr } = await sbClient.from('quiz_questoes').insert(qRows);
+                if (insQErr) {
+                  dbMsg += ` (Aviso quiz: ${insQErr.message})`;
+                } else {
+                  updatedLesson.quiz_id = quizIdVal;
+                  dbMsg += ` (${qRows.length} questões salvas).`;
+                }
               }
             }
           }

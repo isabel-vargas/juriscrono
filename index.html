@@ -944,6 +944,78 @@
         localStorage.setItem('jc_scores', JSON.stringify(scoresByUser));
       } catch (e) {}
 
+      // Persiste a tentativa e a nota no Supabase (quantidade de acertos)
+      if (sbClient && currentUser && currentUser.email) {
+        (async () => {
+          let authUid = null;
+          try {
+            if (sbClient.auth) {
+              const { data: sess } = await sbClient.auth.getSession();
+              authUid = (sess && sess.session && sess.session.user && sess.session.user.id) || null;
+            }
+          } catch (e) {}
+
+          const attemptRow = {
+            user_email: currentUser.email,
+            lesson_title: lesson.title,
+            score,
+            total,
+            answers: answersDetail
+          };
+          if (authUid) attemptRow.user_id = authUid;
+
+          let { error: attErr } = await sbClient.from('quiz_attempts').insert(attemptRow);
+          if (attErr && /user_id/i.test(attErr.message || '')) {
+            delete attemptRow.user_id;
+            ({ error: attErr } = await sbClient.from('quiz_attempts').insert(attemptRow));
+          }
+
+          const scoreRow = {
+            user_email: currentUser.email,
+            lesson_title: lesson.title,
+            subject: lesson.subject || '',
+            release_date: lesson.releaseDate || null,
+            score,
+            saved_at: nowStr
+          };
+          if (authUid) scoreRow.user_id = authUid;
+
+          let { error: scErr } = await sbClient
+            .from('user_scores')
+            .upsert(scoreRow, { onConflict: 'user_email,lesson_title' });
+          if (scErr && /user_id/i.test(scErr.message || '')) {
+            delete scoreRow.user_id;
+            ({ error: scErr } = await sbClient
+              .from('user_scores')
+              .upsert(scoreRow, { onConflict: 'user_email,lesson_title' }));
+          }
+          if (scErr) {
+            const { data: existing } = await sbClient
+              .from('user_scores')
+              .select('id')
+              .ilike('user_email', currentUser.email)
+              .eq('lesson_title', lesson.title)
+              .maybeSingle();
+            if (existing && existing.id) {
+              await sbClient.from('user_scores').update(scoreRow).eq('id', existing.id);
+            } else {
+              await sbClient.from('user_scores').insert(scoreRow);
+            }
+          }
+
+          const fbEl = document.getElementById('internal-quiz-feedback');
+          if (fbEl) {
+            if (attErr || scErr) {
+              fbEl.className = 'text-sm font-bold text-amber-700';
+              fbEl.textContent = `Resultado: ${score}/${total} acertos (salvo local; aviso banco: ${(attErr || scErr).message})`;
+            } else {
+              fbEl.className = 'text-sm font-bold text-emerald-700';
+              fbEl.textContent = `Resultado: ${score}/${total} acertos — salvo no banco Supabase!`;
+            }
+          }
+        })();
+      }
+
       feedback.className = 'text-sm font-bold text-royal';
       feedback.textContent = `Resultado: ${score}/${total} acertos — tentativa salva no histórico!`;
 
@@ -1343,6 +1415,29 @@
               };
             });
             try { localStorage.setItem('jc_scores', JSON.stringify(scoresByUser)); } catch (e) {}
+          }
+
+          const { data: dbAttempts } = await sbClient
+            .from('quiz_attempts')
+            .select('*')
+            .ilike('user_email', currentUser.email)
+            .order('created_at', { ascending: true });
+          if (Array.isArray(dbAttempts) && dbAttempts.length > 0) {
+            if (!quizAttemptsByUser[currentUser.email]) quizAttemptsByUser[currentUser.email] = {};
+            const grouped = {};
+            dbAttempts.forEach(a => {
+              if (!grouped[a.lesson_title]) grouped[a.lesson_title] = [];
+              grouped[a.lesson_title].push({
+                score: a.score,
+                total: a.total,
+                savedAt: a.created_at ? new Date(a.created_at).toLocaleString('pt-BR') : '',
+                answers: Array.isArray(a.answers) ? a.answers : []
+              });
+            });
+            Object.entries(grouped).forEach(([title, arr]) => {
+              quizAttemptsByUser[currentUser.email][title] = arr;
+            });
+            try { localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(quizAttemptsByUser)); } catch (e) {}
           }
         }
       } catch (e) {}

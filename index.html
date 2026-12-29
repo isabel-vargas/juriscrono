@@ -1256,12 +1256,12 @@
           lastDbSource = 'supabase';
           lessons = dbAulas.map(row => {
             const dbQuiz = questionsByDia[row.dia];
-            const cachedSlides = getSlidesFromCache(row.dia, `Dia ${row.dia} — ${row.tema || row.disciplina}`);
+            const cachedSlides = getSlidesFromCache(row.dia, row.tema || `Dia ${row.dia} — ${row.disciplina}`);
             return {
               id: row.id,
               dia: row.dia,
               diaSemana: row.dia_semana || '',
-              title: `Dia ${row.dia} — ${row.tema || row.disciplina}`,
+              title: row.tema || `Dia ${row.dia} — ${row.disciplina}`,
               tema: row.tema || '',
               subject: row.disciplina || '',
               releaseDate: row.data,
@@ -2281,7 +2281,7 @@
           data: releaseDate,
           data_formatada: dataFormatadaStr,
           disciplina: subject,
-          tema: title,
+          tema: isEditing ? title : title,
           conteudo: summary,
           leitura_legal: legalFull,
           video_sugerido: rawVideoUrl

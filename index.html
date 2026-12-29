@@ -413,6 +413,38 @@
               </div>
             </div>
 
+            <div class="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p class="text-xs font-bold text-royal uppercase tracking-wide flex items-center gap-1.5">
+                    <i class="fa-solid fa-list-check text-mustard"></i> Questões do Questionário (Criar / Editar)
+                  </p>
+                  <p class="text-[11px] text-slate-600">Edite enunciados, alternativas e gabarito (A-D) ou importe JSON de questões; ao salvar, sincroniza com <code>public.quiz_questoes</code>.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="addManualQuizQuestion()"
+                    class="px-3 py-1.5 bg-royal hover:bg-indigo-900 text-white font-bold rounded-lg text-xs transition flex items-center gap-1">
+                    <i class="fa-solid fa-plus"></i> Nova Questão
+                  </button>
+                  <button type="button" onclick="toggleQuizJsonEditor()"
+                    class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-semibold rounded-lg text-xs transition flex items-center gap-1">
+                    <i class="fa-solid fa-code"></i> JSON das Questões
+                  </button>
+                </div>
+              </div>
+
+              <div id="manual-quiz-editor-list" class="space-y-3"></div>
+
+              <div id="manual-quiz-json-panel" class="hidden space-y-2 pt-2 border-t border-slate-200">
+                <textarea id="manual-quiz-json-area" rows="6" placeholder='[{"numero":1,"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"correctLetter":"A","explanation":""}]'
+                  class="w-full font-mono text-xs p-3 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-royal focus:outline-none"></textarea>
+                <button type="button" onclick="applyQuizJsonToEditor()"
+                  class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition">
+                  Aplicar JSON às Questões
+                </button>
+              </div>
+            </div>
+
             <div class="flex flex-wrap items-center gap-3 pt-1">
               <button type="submit" id="manual-lesson-submit-btn"
                 class="px-5 py-2.5 bg-royal text-white font-bold rounded-lg hover:bg-indigo-900 transition text-sm flex items-center gap-2 shadow-sm">
@@ -2139,6 +2171,143 @@
       });
     }
 
+    let manualQuizDraft = [];
+
+    function normalizeQuizDraft(rawQuiz) {
+      if (!Array.isArray(rawQuiz)) return [];
+      return rawQuiz.map((q, idx) => {
+        const opts = Array.isArray(q.options) ? [...q.options] : [];
+        while (opts.length < 4) opts.push('');
+        const letter = String(q.correctLetter || q.correct_answer || 'A').toUpperCase();
+        const validLetter = ['A', 'B', 'C', 'D'].includes(letter) ? letter : 'A';
+        return {
+          numero: Number(q.numero) || (idx + 1),
+          question: String(q.question || ''),
+          options: opts.slice(0, 4),
+          correctLetter: validLetter,
+          explanation: String(q.explanation || '')
+        };
+      });
+    }
+
+    function renderManualQuizEditor() {
+      const list = document.getElementById('manual-quiz-editor-list');
+      if (!list) return;
+      list.innerHTML = '';
+
+      if (!Array.isArray(manualQuizDraft) || manualQuizDraft.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500 italic">Nenhuma questão carregada. Clique em "Nova Questão" ou cole um JSON.</p>';
+        return;
+      }
+
+      manualQuizDraft.forEach((q, idx) => {
+        const opts = Array.isArray(q.options) ? q.options : ['', '', '', ''];
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-lg bg-white border border-slate-200 space-y-2.5';
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-royal">Questão ${idx + 1}</span>
+            <div class="flex items-center gap-2">
+              <label class="text-[11px] font-semibold text-slate-600 flex items-center gap-1">
+                Gabarito:
+                <select onchange="updateQuizDraftField(${idx}, 'correctLetter', this.value)"
+                  class="px-2 py-1 rounded border border-slate-300 bg-slate-50 text-xs font-bold text-royal">
+                  ${['A', 'B', 'C', 'D'].map(l => `<option value="${l}" ${q.correctLetter === l ? 'selected' : ''}>${l}</option>`).join('')}
+                </select>
+              </label>
+              <button type="button" onclick="removeManualQuizQuestion(${idx})"
+                class="text-xs font-semibold text-rose-600 hover:text-rose-800">
+                <i class="fa-solid fa-trash-can"></i> Remover
+              </button>
+            </div>
+          </div>
+          <input type="text" value="${escapeHtmlAttr(q.question || '')}" placeholder="Enunciado da questão"
+            oninput="updateQuizDraftField(${idx}, 'question', this.value)"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal focus:outline-none" />
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            ${[0, 1, 2, 3].map(oi => `
+              <input type="text" value="${escapeHtmlAttr(opts[oi] || '')}" placeholder="Alternativa ${['A','B','C','D'][oi]})"
+                oninput="updateQuizDraftOption(${idx}, ${oi}, this.value)"
+                class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal focus:outline-none" />
+            `).join('')}
+          </div>
+          <input type="text" value="${escapeHtmlAttr(q.explanation || '')}" placeholder="Comentário / explicação (opcional)"
+            oninput="updateQuizDraftField(${idx}, 'explanation', this.value)"
+            class="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs focus:ring-2 focus:ring-royal focus:outline-none" />
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function escapeHtmlAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function addManualQuizQuestion() {
+      manualQuizDraft.push({
+        numero: manualQuizDraft.length + 1,
+        question: '',
+        options: ['', '', '', ''],
+        correctLetter: 'A',
+        explanation: ''
+      });
+      renderManualQuizEditor();
+    }
+
+    function removeManualQuizQuestion(idx) {
+      manualQuizDraft.splice(idx, 1);
+      manualQuizDraft = manualQuizDraft.map((q, i) => ({ ...q, numero: i + 1 }));
+      renderManualQuizEditor();
+    }
+
+    function updateQuizDraftField(idx, field, value) {
+      if (!manualQuizDraft[idx]) return;
+      manualQuizDraft[idx][field] = value;
+    }
+
+    function updateQuizDraftOption(idx, optIdx, value) {
+      if (!manualQuizDraft[idx]) return;
+      if (!Array.isArray(manualQuizDraft[idx].options)) manualQuizDraft[idx].options = ['', '', '', ''];
+      manualQuizDraft[idx].options[optIdx] = value;
+    }
+
+    function toggleQuizJsonEditor() {
+      const panel = document.getElementById('manual-quiz-json-panel');
+      const area = document.getElementById('manual-quiz-json-area');
+      if (!panel || !area) return;
+      if (panel.classList.contains('hidden')) {
+        area.value = JSON.stringify(manualQuizDraft, null, 2);
+        panel.classList.remove('hidden');
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    function applyQuizJsonToEditor() {
+      const area = document.getElementById('manual-quiz-json-area');
+      const feedback = document.getElementById('manual-lesson-feedback');
+      if (!area) return;
+      try {
+        const parsed = JSON.parse(area.value);
+        if (!Array.isArray(parsed)) throw new Error('O JSON de questões deve ser um array.');
+        manualQuizDraft = normalizeQuizDraft(parsed);
+        renderManualQuizEditor();
+        if (feedback) {
+          feedback.className = 'text-sm font-semibold text-emerald-700';
+          feedback.textContent = `${manualQuizDraft.length} questão(ões) carregada(s) no editor.`;
+        }
+      } catch (err) {
+        if (feedback) {
+          feedback.className = 'text-sm font-semibold text-rose-700';
+          feedback.textContent = `JSON de questões inválido: ${err.message}`;
+        }
+      }
+    }
+
     function editLesson(idx) {
       const lesson = lessons[idx];
       if (!lesson) return;
@@ -2164,6 +2333,8 @@
       document.getElementById('manual-legal-link-label').value = firstLink ? (firstLink.label || '') : '';
       document.getElementById('manual-legal-link-url').value = firstLink ? (firstLink.url || '') : '';
 
+      manualQuizDraft = normalizeQuizDraft(lesson.quiz || []);
+      renderManualQuizEditor();
       document.getElementById('manual-lesson-submit-label').textContent = 'Salvar Alterações da Aula';
       document.getElementById('manual-lesson-cancel-edit-btn').classList.remove('hidden');
 
@@ -2187,6 +2358,10 @@
       document.getElementById('manual-lesson-original-title').value = '';
       document.getElementById('manual-lesson-submit-label').textContent = 'Adicionar Aula ao Cronograma';
       document.getElementById('manual-lesson-cancel-edit-btn').classList.add('hidden');
+      manualQuizDraft = [];
+      renderManualQuizEditor();
+      const jsonPanel = document.getElementById('manual-quiz-json-panel');
+      if (jsonPanel) jsonPanel.classList.add('hidden');
     }
 
     document.getElementById('manual-lesson-form').addEventListener('submit', async (e) => {
@@ -2315,7 +2490,16 @@
         watchUrl: rawVideoUrl,
         slidesTitle,
         slidesUrl: finalSlidesUrl,
-        quiz: (existingLesson && Array.isArray(existingLesson.quiz)) ? existingLesson.quiz : []
+        quiz: (Array.isArray(manualQuizDraft) && manualQuizDraft.length > 0)
+          ? normalizeQuizDraft(manualQuizDraft).map(q => ({
+              numero: q.numero,
+              question: q.question,
+              options: q.options,
+              correctLetter: q.correctLetter,
+              correctAnswer: q.options[['A','B','C','D'].indexOf(q.correctLetter)] || q.options[0] || '',
+              explanation: q.explanation
+            }))
+          : ((existingLesson && Array.isArray(existingLesson.quiz)) ? existingLesson.quiz : [])
       };
 
       // 2. Salva/Atualiza em public.aulas no Supabase
@@ -2373,6 +2557,38 @@
           return;
         } else {
           dbMsg = isEditing ? 'Aula atualizada no banco Supabase.' : 'Salva no banco Supabase.';
+          if (Array.isArray(updatedLesson.quiz) && updatedLesson.quiz.length > 0) {
+            let quizIdVal = null;
+            try {
+              const { data: quizRow } = await sbClient
+                .from('quizzes')
+                .select('id')
+                .eq('aula_dia', diaNum)
+                .order('id', { ascending: true })
+                .limit(1)
+                .maybeSingle();
+              if (quizRow && quizRow.id) quizIdVal = quizRow.id;
+            } catch (e) {}
+
+            const qRows = updatedLesson.quiz.map((q, qi) => ({
+              ...(quizIdVal ? { quiz_id: quizIdVal } : {}),
+              aula_dia: diaNum,
+              numero_questao: Number(q.numero) || (qi + 1),
+              question: q.question || '',
+              options: Array.isArray(q.options) ? q.options : [],
+              correct_answer: q.correctLetter || 'A',
+              explanation: q.explanation || ''
+            }));
+            const { error: delQErr } = await sbClient.from('quiz_questoes').delete().eq('aula_dia', diaNum);
+            if (!delQErr) {
+              const { error: insQErr } = await sbClient.from('quiz_questoes').insert(qRows);
+              if (insQErr) {
+                dbMsg += ` (Aviso quiz: ${insQErr.message})`;
+              } else {
+                dbMsg += ` (${qRows.length} questões salvas).`;
+              }
+            }
+          }
         }
       } else {
         feedback.className = 'text-sm font-semibold text-rose-700';
@@ -2530,6 +2746,7 @@
         applyFontSize(savedScale);
       }
     } catch (e) {}
+    renderManualQuizEditor();
   </script>
 </body>
 </html>

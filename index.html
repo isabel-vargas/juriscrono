@@ -435,13 +435,20 @@
 
               <div id="manual-quiz-editor-list" class="space-y-3"></div>
 
-              <div id="manual-quiz-json-panel" class="hidden space-y-2 pt-2 border-t border-slate-200">
-                <textarea id="manual-quiz-json-area" rows="6" placeholder='[{"numero":1,"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"correctLetter":"A","explanation":""}]'
+              <div id="manual-quiz-json-panel" class="space-y-2.5 pt-2 border-t border-slate-200">
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="text-[11px] font-bold text-slate-700">Carregar arquivo JSON do Quiz:</label>
+                  <input id="manual-quiz-json-file" type="file" accept="application/json,.json" onchange="handleQuizJsonFileUpload(event)"
+                    class="flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:bg-royal file:text-white file:font-semibold hover:file:bg-indigo-900" />
+                </div>
+                <textarea id="manual-quiz-json-area" rows="6" placeholder='Cole aqui o JSON do quiz: [{"numero":1,"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"correctLetter":"A","explanation":""}] ou { "questoes": [ ... ] }'
                   class="w-full font-mono text-xs p-3 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-royal focus:outline-none"></textarea>
-                <button type="button" onclick="applyQuizJsonToEditor()"
-                  class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition">
-                  Aplicar JSON às Questões
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="applyQuizJsonToEditor()"
+                    class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-import"></i> Carregar / Aplicar JSON às Questões
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -2382,14 +2389,31 @@
       }
     }
 
+    function handleQuizJsonFileUpload(event) {
+      const file = event && event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+      const area = document.getElementById('manual-quiz-json-area');
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (area) area.value = String(reader.result || '');
+        applyQuizJsonToEditor();
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
     function applyQuizJsonToEditor() {
       const area = document.getElementById('manual-quiz-json-area');
       const feedback = document.getElementById('manual-lesson-feedback');
       if (!area) return;
       try {
         const parsed = JSON.parse(area.value);
-        if (!Array.isArray(parsed)) throw new Error('O JSON de questões deve ser um array.');
-        manualQuizDraft = normalizeQuizDraft(parsed);
+        const list = Array.isArray(parsed)
+          ? parsed
+          : (Array.isArray(parsed.questoes) ? parsed.questoes : (Array.isArray(parsed.quiz) ? parsed.quiz : null));
+        if (!Array.isArray(list)) {
+          throw new Error('O JSON deve ser um array de questões ou conter a chave "questoes" / "quiz".');
+        }
+        manualQuizDraft = normalizeQuizDraft(list);
         renderManualQuizEditor();
         if (feedback) {
           feedback.className = 'text-sm font-semibold text-emerald-700';
@@ -2455,8 +2479,10 @@
       document.getElementById('manual-lesson-cancel-edit-btn').classList.add('hidden');
       manualQuizDraft = [];
       renderManualQuizEditor();
-      const jsonPanel = document.getElementById('manual-quiz-json-panel');
-      if (jsonPanel) jsonPanel.classList.add('hidden');
+      const jsonArea = document.getElementById('manual-quiz-json-area');
+      if (jsonArea) jsonArea.value = '';
+      const jsonFile = document.getElementById('manual-quiz-json-file');
+      if (jsonFile) jsonFile.value = '';
     }
 
     document.getElementById('manual-lesson-form').addEventListener('submit', async (e) => {

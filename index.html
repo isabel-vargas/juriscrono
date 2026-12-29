@@ -601,10 +601,16 @@
               </h4>
               <p id="modal-video-title" class="text-sm font-semibold text-slate-800"></p>
             </div>
-            <a id="modal-youtube-watch-btn" href="#" target="_blank" rel="noopener noreferrer"
-              class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg text-sm transition shadow">
-              <i class="fa-brands fa-youtube text-base"></i> Assistir Videoaula no YouTube
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="video-fullscreen-btn" onclick="toggleElementFullscreen('modal-video-wrapper')"
+                class="inline-flex items-center justify-center gap-2 px-4 py-3 bg-royal hover:bg-indigo-900 text-white font-bold rounded-lg text-sm transition shadow">
+                <i class="fa-solid fa-expand"></i> Tela Cheia
+              </button>
+              <a id="modal-youtube-watch-btn" href="#" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg text-sm transition shadow">
+                <i class="fa-brands fa-youtube text-base"></i> Assistir Videoaula no YouTube
+              </a>
+            </div>
           </div>
 
           <div id="modal-video-wrapper" class="w-full rounded-xl overflow-hidden border border-slate-300 bg-slate-950 aspect-video">
@@ -633,15 +639,21 @@
                 </h4>
                 <p id="modal-slides-title" class="text-sm text-slate-700"></p>
               </div>
-              <button type="button" id="toggle-slides-btn" onclick="toggleSlidesViewer()"
-                class="px-3.5 py-2 bg-royal text-white font-bold rounded-lg hover:bg-indigo-900 transition text-xs flex items-center gap-1.5 shadow-sm shrink-0">
-                <i class="fa-solid fa-eye"></i> <span id="toggle-slides-label">Visualizar Aqui</span>
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="slides-fullscreen-btn" onclick="toggleSlidesFullscreen()"
+                  class="px-3 py-2 bg-slate-800 text-white font-bold rounded-lg hover:bg-slate-900 transition text-xs flex items-center gap-1.5 shadow-sm">
+                  <i class="fa-solid fa-expand"></i> Tela Cheia
+                </button>
+                <button type="button" id="toggle-slides-btn" onclick="toggleSlidesViewer()"
+                  class="px-3.5 py-2 bg-royal text-white font-bold rounded-lg hover:bg-indigo-900 transition text-xs flex items-center gap-1.5 shadow-sm">
+                  <i class="fa-solid fa-eye"></i> <span id="toggle-slides-label">Visualizar Aqui</span>
+                </button>
+              </div>
             </div>
 
             <!-- Visualizador de PDF embutido -->
             <div id="slides-viewer-wrapper" class="hidden w-full rounded-lg overflow-hidden border border-slate-300 bg-slate-100 space-y-2 p-2">
-              <iframe id="modal-slides-iframe" class="w-full h-[60vh] min-h-[26rem] rounded bg-white" src="" title="Slides da Aula em PDF"></iframe>
+              <iframe id="modal-slides-iframe" class="w-full h-[60vh] min-h-[26rem] rounded bg-white" src="" title="Slides da Aula em PDF" allowfullscreen allow="fullscreen"></iframe>
               <p id="slides-viewer-hint" class="text-[11px] text-slate-600 px-1">
                 Se o visualizador embutido recusar a conexão (repositório privado ou bloqueio do navegador), use o botão amarelo abaixo para abrir em nova aba.
               </p>
@@ -1926,6 +1938,49 @@
         iframe.src = '';
         label.textContent = 'Visualizar Aqui';
       }
+    }
+
+    async function toggleElementFullscreen(elementId) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+
+      const fsDoc = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsDoc === el) {
+        if (document.exitFullscreen) await document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        return;
+      }
+
+      if (el.requestFullscreen) {
+        try {
+          await el.requestFullscreen();
+          return;
+        } catch (e) {}
+      } else if (el.webkitRequestFullscreen) {
+        try {
+          el.webkitRequestFullscreen();
+          return;
+        } catch (e) {}
+      }
+
+      // Fallback visual em tela cheia caso a Fullscreen API seja bloqueada pelo navegador/iframe
+      const isExpanded = el.dataset.jcExpanded === '1';
+      if (isExpanded) {
+        el.dataset.jcExpanded = '0';
+        el.classList.remove('fixed', 'inset-0', 'z-[90]', 'w-screen', 'h-screen', 'rounded-none', 'bg-slate-950', 'p-4');
+      } else {
+        el.dataset.jcExpanded = '1';
+        el.classList.add('fixed', 'inset-0', 'z-[90]', 'w-screen', 'h-screen', 'rounded-none', 'bg-slate-950', 'p-4');
+      }
+    }
+
+    function toggleSlidesFullscreen() {
+      const wrapper = document.getElementById('slides-viewer-wrapper');
+      if (!wrapper) return;
+      if (wrapper.classList.contains('hidden')) {
+        toggleSlidesViewer();
+      }
+      toggleElementFullscreen('slides-viewer-wrapper');
     }
 
     function closeLessonModal() {

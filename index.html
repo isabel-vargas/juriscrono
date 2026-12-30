@@ -3226,97 +3226,13 @@
                 quizDiag = e.message || '';
               }
             }
-            if (false) {
-              const candidates = [
-              const errMsgs = [];
-              for (const cand of candidates) {
-                try {
-                  const { data: createdQuiz, error: cErr } = await sbClient
-                    .from('quizzes')
-                    .insert(cand)
-                    .select('id')
-                    .single();
-                  if (!cErr && createdQuiz && createdQuiz.id) {
-                    quizIdVal = createdQuiz.id;
-                    break;
-                  }
-                  if (cErr && cErr.message) errMsgs.push(cErr.message);
-                } catch (e) {
-                  if (e && e.message) errMsgs.push(e.message);
-                }
-              }
-              if (!quizIdVal && errMsgs.length > 0) {
-                quizDiag = errMsgs[0];
-              }
-            }
+
 
             // 4) Fallback: se o usuário digitou um ID numérico no campo manual de quiz_id (se existir)
             if (!quizIdVal) {
               const manualQuizIdEl = document.getElementById('manual-quiz-id');
               const manualVal = manualQuizIdEl && manualQuizIdEl.value ? Number(manualQuizIdEl.value) : 0;
               if (manualVal > 0) quizIdVal = manualVal;
-            }
-
-            if (!quizIdVal) {
-              try {
-                const { data: existingQ } = await sbClient
-                  .from('quiz_questoes')
-                  .select('quiz_id')
-                  .eq('aula_dia', diaNum)
-                  .not('quiz_id', 'is', null)
-                  .limit(1)
-                  .maybeSingle();
-                if (existingQ && existingQ.quiz_id) quizIdVal = existingQ.quiz_id;
-              } catch (e) {}
-            }
-
-            // 2) Tenta buscar em public.quizzes por aula_dia (ou lesson_id)
-            if (!quizIdVal) {
-              try {
-                const { data: quizRow } = await sbClient
-                  .from('quizzes')
-                  .select('id')
-                  .eq('aula_dia', diaNum)
-                  .order('id', { ascending: true })
-                  .limit(1)
-                  .maybeSingle();
-                if (quizRow && quizRow.id) quizIdVal = quizRow.id;
-              } catch (e) {}
-            }
-            if (!quizIdVal && existingLesson && existingLesson.id) {
-              try {
-                const { data: quizByLesson } = await sbClient
-                  .from('quizzes')
-                  .select('id')
-                  .eq('lesson_id', existingLesson.id)
-                  .order('id', { ascending: true })
-                  .limit(1)
-                  .maybeSingle();
-                if (quizByLesson && quizByLesson.id) quizIdVal = quizByLesson.id;
-              } catch (e) {}
-            }
-
-            // 3) Se ainda não existir quiz vinculado, cria um registro em public.quizzes
-            if (!quizIdVal) {
-              const candidates = [
-                { aula_dia: diaNum, titulo: `Quiz — ${title}` },
-                { aula_dia: diaNum, title: `Quiz — ${title}` },
-                { aula_dia: diaNum },
-                ...(existingLesson && existingLesson.id ? [{ lesson_id: existingLesson.id, titulo: `Quiz — ${title}` }] : [])
-              ];
-              for (const cand of candidates) {
-                try {
-                  const { data: createdQuiz, error: cErr } = await sbClient
-                    .from('quizzes')
-                    .insert(cand)
-                    .select('id')
-                    .single();
-                  if (!cErr && createdQuiz && createdQuiz.id) {
-                    quizIdVal = createdQuiz.id;
-                    break;
-                  }
-                } catch (e) {}
-              }
             }
 
             if (!quizIdVal) {

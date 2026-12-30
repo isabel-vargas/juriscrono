@@ -43,8 +43,10 @@
       font-size: calc(0.8125rem * var(--jc-font-scale)) !important;
       line-height: 1.6;
     }
-    #modal-legal-links a {
-      font-size: calc(0.75rem * var(--jc-font-scale)) !important;
+    #modal-legal-links a,
+    #modal-legal-links .jc-legal-ref-card {
+      font-size: calc(0.8125rem * var(--jc-font-scale)) !important;
+      line-height: 1.5;
     }
     #modal-legal-details summary {
       font-size: calc(0.8125rem * var(--jc-font-scale)) !important;
@@ -323,6 +325,57 @@
           <p class="text-sm text-slate-600 mt-0.5">Importe próximas semanas em formato JSON, exporte o cronograma atual ou restaure o padrão.</p>
         </div>
 
+        <!-- Gestão Independente de Quiz (sem depender de salvar/editar a aula) -->
+        <div class="bg-white rounded-xl border border-royal/25 shadow-sm p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-lg font-bold text-royal flex items-center gap-2">
+                <i class="fa-solid fa-sliders text-mustard"></i> Gestão Independente de Quiz (Por Dia)
+              </h3>
+              <p class="text-xs text-slate-600 mt-0.5">
+                Carregue, edite ou salve o questionário direto em <code>public.quizzes</code> e <code>public.quiz_questoes</code> sem alterar os dados da aula.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="text-xs font-bold text-slate-700">Dia da Aula:</label>
+              <select id="standalone-quiz-day" onchange="loadStandaloneQuizForDay()"
+                class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-royal"></select>
+              <button type="button" onclick="addStandaloneQuizQuestion()"
+                class="px-3 py-1.5 bg-royal hover:bg-indigo-900 text-white font-bold rounded-lg text-xs transition flex items-center gap-1">
+                <i class="fa-solid fa-plus"></i> Nova Questão
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="standalone-quiz-json-file" type="file" accept="application/json,.json" onchange="handleStandaloneQuizFileUpload(event)"
+              class="flex-1 min-w-[220px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:bg-royal file:text-white file:font-semibold hover:file:bg-indigo-900" />
+            <button type="button" onclick="toggleStandaloneQuizJson()"
+              class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-lg text-xs transition">
+              <i class="fa-solid fa-code"></i> JSON
+            </button>
+          </div>
+
+          <div id="standalone-quiz-json-panel" class="hidden space-y-2">
+            <textarea id="standalone-quiz-json-area" rows="5" placeholder='[{"numero":1,"question":"...","options":["A) ...","B) ...","C) ...","D) ..."],"correctLetter":"A","explanation":""}]'
+              class="w-full font-mono text-xs p-3 rounded-lg border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-royal focus:outline-none"></textarea>
+            <button type="button" onclick="applyStandaloneQuizJson()"
+              class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-lg text-xs transition">
+              Aplicar JSON
+            </button>
+          </div>
+
+          <div id="standalone-quiz-editor-list" class="space-y-3"></div>
+
+          <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-200">
+            <button type="button" onclick="saveStandaloneQuizToSupabase()"
+              class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition text-sm flex items-center gap-2 shadow-sm">
+              <i class="fa-solid fa-floppy-disk"></i> Salvar Quiz no Banco (Independente da Aula)
+            </button>
+            <span id="standalone-quiz-feedback" class="text-sm font-semibold"></span>
+          </div>
+        </div>
+
         <!-- Cadastro Manual de Nova Aula -->
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
           <div>
@@ -405,11 +458,27 @@
                 <textarea id="manual-legal-articles" rows="5" placeholder="Cole aqui os artigos e textos das normas para exibição na seção expansível da aula..."
                   class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-royal focus:outline-none"></textarea>
               </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <input id="manual-legal-link-label" type="text" placeholder="Nome do link complementar (ex.: Planalto - Lei nº 9.784/1999)"
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-royal focus:outline-none" />
-                <input id="manual-legal-link-url" type="url" placeholder="https://www.planalto.gov.br/..."
-                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-royal focus:outline-none" />
+              <div class="space-y-3 pt-2 border-t border-slate-200">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p class="text-xs font-bold text-royal uppercase tracking-wide">
+                      Leis, Súmulas e Referências Complementares (Planalto)
+                    </p>
+                    <p class="text-[11px] text-slate-500">
+                      Adicione quantas leis, súmulas (STF/STJ) ou links oficiais quiser. Tudo fica formatado na seção de referência complementar.
+                    </p>
+                  </div>
+                  <button type="button" onclick="addManualLegalRef()"
+                    class="px-3 py-1.5 bg-royal hover:bg-indigo-900 text-white font-bold rounded-lg text-xs transition flex items-center gap-1">
+                    <i class="fa-solid fa-plus"></i> Adicionar Lei / Súmula
+                  </button>
+                </div>
+
+                <div id="manual-legal-refs-list" class="space-y-2.5"></div>
+
+                <!-- Campos legados mantidos para compatibilidade de IDs/edição -->
+                <input id="manual-legal-link-label" type="hidden" />
+                <input id="manual-legal-link-url" type="hidden" />
               </div>
             </div>
 
@@ -1392,7 +1461,7 @@
               summary: row.conteudo || '',
               legalText: row.leitura_legal || '',
               legalArticles: [],
-              legalLinks: [],
+              legalLinks: Array.isArray(row.legal_links) ? row.legal_links : [],
               videoTitle: `Videoaula — Dia ${row.dia}`,
               videoUrl: row.video_sugerido || '',
               watchUrl: row.video_sugerido || '',
@@ -1849,7 +1918,7 @@
       activeBtn.classList.remove('border-transparent', 'text-indigo-200');
       activeBtn.classList.add('border-mustard', 'text-mustard');
       if (tab === 'scores') renderScores();
-      if (tab === 'admin') { renderAdminUsers(); renderAdminLessonsList(); }
+      if (tab === 'admin') { renderAdminUsers(); renderAdminLessonsList(); populateStandaloneQuizDays(); }
     }
 
     function renderLessons() {
@@ -2015,15 +2084,43 @@
 
       const legalLinksContainer = document.getElementById('modal-legal-links');
       legalLinksContainer.innerHTML = '';
-      if (Array.isArray(lesson.legalLinks)) {
-        lesson.legalLinks.forEach(link => {
-          const a = document.createElement('a');
-          a.href = link.url;
-          a.target = '_blank';
-          a.rel = 'noopener noreferrer';
-          a.className = 'block w-full text-center px-3 py-2 bg-royal/10 hover:bg-royal/20 text-royal font-semibold rounded-lg text-xs transition';
-          a.textContent = link.label;
-          legalLinksContainer.appendChild(a);
+      const refsList = Array.isArray(lesson.legalLinks) ? lesson.legalLinks.map(normalizeLegalRefItem) : [];
+      if (refsList.length === 0) {
+        legalLinksContainer.innerHTML = '<p class="text-xs text-slate-400 italic">Nenhuma referência complementar cadastrada.</p>';
+      } else {
+        refsList.forEach(ref => {
+          const meta = getKindBadgeMeta(ref.kind);
+          const card = document.createElement('div');
+          card.className = 'jc-legal-ref-card rounded-lg border border-slate-200 bg-cream/50 p-3 space-y-1.5';
+
+          const titleText = escapeHtmlAttr(ref.label || ref.citation || 'Referência oficial');
+          const citeHtml = ref.citation
+            ? `<span class="text-[11px] font-semibold text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">${escapeHtmlAttr(ref.citation)}</span>`
+            : '';
+          const noteHtml = ref.note
+            ? `<p class="text-xs text-slate-600 leading-relaxed">${escapeHtmlAttr(ref.note)}</p>`
+            : '';
+          const linkHtml = ref.url
+            ? `<a href="${escapeHtmlAttr(ref.url)}" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 text-xs font-bold text-royal hover:underline">
+                <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i> Abrir texto oficial
+              </a>`
+            : '';
+
+          card.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${meta.cls}">
+                  <i class="fa-solid ${meta.icon}"></i> ${meta.text}
+                </span>
+                <span class="font-bold text-slate-900">${titleText}</span>
+              </div>
+              ${citeHtml}
+            </div>
+            ${noteHtml}
+            ${linkHtml ? `<div>${linkHtml}</div>` : ''}
+          `;
+          legalLinksContainer.appendChild(card);
         });
       }
 
@@ -2219,6 +2316,15 @@
         }
         if (data.sourceLabel && linkLabelInput) linkLabelInput.value = data.sourceLabel;
         if (data.sourceUrl && linkUrlInput) linkUrlInput.value = data.sourceUrl;
+        if (data.sourceUrl || data.sourceLabel) {
+          addManualLegalRef({
+            kind: 'planalto',
+            label: data.sourceLabel || 'Planalto - Norma oficial',
+            citation: ref,
+            url: data.sourceUrl || '',
+            note: ''
+          });
+        }
 
         fb.className = 'text-xs font-semibold text-emerald-700 mt-1.5';
         fb.textContent = `${data.count || 1} trecho(s) preenchido(s) automaticamente! Revise antes de salvar.`;
@@ -2271,6 +2377,342 @@
         `;
         tbody.appendChild(tr);
       });
+    }
+
+    let manualLegalRefsDraft = [];
+
+    function normalizeLegalRefItem(item) {
+      if (!item) return { kind: 'lei', label: '', citation: '', url: '', note: '' };
+      if (typeof item === 'string') {
+        return { kind: 'lei', label: item, citation: '', url: '', note: '' };
+      }
+      return {
+        kind: ['lei', 'sumula', 'jurisprudencia', 'planalto'].includes(item.kind) ? item.kind : 'planalto',
+        label: String(item.label || item.title || '').trim(),
+        citation: String(item.citation || '').trim(),
+        url: String(item.url || '').trim(),
+        note: String(item.note || '').trim()
+      };
+    }
+
+    function renderManualLegalRefsEditor() {
+      const list = document.getElementById('manual-legal-refs-list');
+      if (!list) return;
+      list.innerHTML = '';
+
+      if (!Array.isArray(manualLegalRefsDraft) || manualLegalRefsDraft.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500 italic">Nenhuma lei ou súmula adicionada ainda. Clique em "Adicionar Lei / Súmula".</p>';
+        return;
+      }
+
+      manualLegalRefsDraft.forEach((ref, idx) => {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-lg bg-white border border-slate-200 space-y-2';
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-royal">Referência ${idx + 1}</span>
+              <select onchange="updateManualLegalRef(${idx}, 'kind', this.value)"
+                class="px-2 py-1 rounded border border-slate-300 bg-slate-50 text-xs font-bold text-royal">
+                <option value="planalto" ${ref.kind === 'planalto' ? 'selected' : ''}>Planalto / Link Oficial</option>
+                <option value="lei" ${ref.kind === 'lei' ? 'selected' : ''}>Lei / Código</option>
+                <option value="sumula" ${ref.kind === 'sumula' ? 'selected' : ''}>Súmula (STF/STJ)</option>
+                <option value="jurisprudencia" ${ref.kind === 'jurisprudencia' ? 'selected' : ''}>Jurisprudência / Tema</option>
+              </select>
+            </div>
+            <button type="button" onclick="removeManualLegalRef(${idx})"
+              class="text-xs font-semibold text-rose-600 hover:text-rose-800">
+              <i class="fa-solid fa-trash-can"></i> Remover
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <input type="text" value="${escapeHtmlAttr(ref.label || '')}" placeholder="Título (ex.: Lei nº 9.784/1999 ou Súmula Vinculante 13)"
+              oninput="updateManualLegalRef(${idx}, 'label', this.value)"
+              class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal focus:outline-none" />
+            <input type="text" value="${escapeHtmlAttr(ref.citation || '')}" placeholder="Dispositivo / número (ex.: arts. 53–55 ou Tema 988)"
+              oninput="updateManualLegalRef(${idx}, 'citation', this.value)"
+              class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <input type="url" value="${escapeHtmlAttr(ref.url || '')}" placeholder="https://www.planalto.gov.br/... (opcional)"
+              oninput="updateManualLegalRef(${idx}, 'url', this.value)"
+              class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-royal focus:outline-none" />
+            <input type="text" value="${escapeHtmlAttr(ref.note || '')}" placeholder="Observação / resumo curto (opcional)"
+              oninput="updateManualLegalRef(${idx}, 'note', this.value)"
+              class="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs focus:ring-2 focus:ring-royal focus:outline-none" />
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function addManualLegalRef(prefill = null) {
+      manualLegalRefsDraft.push(normalizeLegalRefItem(prefill || { kind: 'planalto' }));
+      renderManualLegalRefsEditor();
+    }
+
+    function removeManualLegalRef(idx) {
+      manualLegalRefsDraft.splice(idx, 1);
+      renderManualLegalRefsEditor();
+    }
+
+    function updateManualLegalRef(idx, field, value) {
+      if (!manualLegalRefsDraft[idx]) return;
+      manualLegalRefsDraft[idx][field] = value;
+    }
+
+    function getKindBadgeMeta(kind) {
+      switch (kind) {
+        case 'sumula':
+          return { text: 'Súmula', cls: 'bg-amber-100 text-amber-900 border-amber-300', icon: 'fa-gavel' };
+        case 'lei':
+          return { text: 'Lei', cls: 'bg-indigo-100 text-royal border-indigo-300', icon: 'fa-scale-balanced' };
+        case 'jurisprudencia':
+          return { text: 'Jurisprudência', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300', icon: 'fa-landmark' };
+        default:
+          return { text: 'Planalto', cls: 'bg-slate-200 text-slate-800 border-slate-300', icon: 'fa-file-lines' };
+      }
+    }
+
+    let standaloneQuizDraft = [];
+
+    function populateStandaloneQuizDays() {
+      const sel = document.getElementById('standalone-quiz-day');
+      if (!sel) return;
+      const prev = sel.value;
+      const dias = Array.isArray(lessons) && lessons.length > 0
+        ? [...new Set(lessons.map(l => Number(l.dia)).filter(d => !Number.isNaN(d) && d > 0))].sort((a, b) => a - b)
+        : [1];
+      sel.innerHTML = dias.map(d => {
+        const found = lessons.find(l => Number(l.dia) === d);
+        const label = found ? `Dia ${d} — ${found.title}` : `Dia ${d}`;
+        return `<option value="${d}">${escapeHtmlAttr(label)}</option>`;
+      }).join('');
+      if (prev && dias.includes(Number(prev))) sel.value = prev;
+      loadStandaloneQuizForDay();
+    }
+
+    function loadStandaloneQuizForDay() {
+      const sel = document.getElementById('standalone-quiz-day');
+      const diaNum = sel ? Number(sel.value) : 1;
+      const lesson = (lessons || []).find(l => Number(l.dia) === diaNum);
+      standaloneQuizDraft = normalizeQuizDraft((lesson && lesson.quiz) || []);
+      renderStandaloneQuizEditor();
+      const fb = document.getElementById('standalone-quiz-feedback');
+      if (fb) fb.textContent = '';
+    }
+
+    function renderStandaloneQuizEditor() {
+      const list = document.getElementById('standalone-quiz-editor-list');
+      if (!list) return;
+      list.innerHTML = '';
+
+      if (!Array.isArray(standaloneQuizDraft) || standaloneQuizDraft.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500 italic">Nenhuma questão para este dia. Clique em "Nova Questão" ou carregue um JSON.</p>';
+        return;
+      }
+
+      standaloneQuizDraft.forEach((q, idx) => {
+        const opts = Array.isArray(q.options) ? q.options : ['', '', '', ''];
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5';
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-royal">Questão ${idx + 1}</span>
+            <div class="flex items-center gap-2">
+              <label class="text-[11px] font-semibold text-slate-600 flex items-center gap-1">
+                Gabarito:
+                <select onchange="standaloneQuizDraft[${idx}].correctLetter = this.value"
+                  class="px-2 py-1 rounded border border-slate-300 bg-white text-xs font-bold text-royal">
+                  ${['A', 'B', 'C', 'D'].map(l => `<option value="${l}" ${q.correctLetter === l ? 'selected' : ''}>${l}</option>`).join('')}
+                </select>
+              </label>
+              <button type="button" onclick="removeStandaloneQuizQuestion(${idx})"
+                class="text-xs font-semibold text-rose-600 hover:text-rose-800">
+                <i class="fa-solid fa-trash-can"></i> Remover
+              </button>
+            </div>
+          </div>
+          <input type="text" value="${escapeHtmlAttr(q.question || '')}" placeholder="Enunciado da questão"
+            oninput="standaloneQuizDraft[${idx}].question = this.value"
+            class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-royal focus:outline-none" />
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            ${[0, 1, 2, 3].map(oi => `
+              <input type="text" value="${escapeHtmlAttr(opts[oi] || '')}" placeholder="Alternativa ${['A','B','C','D'][oi]})"
+                oninput="standaloneQuizDraft[${idx}].options[${oi}] = this.value"
+                class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-royal focus:outline-none" />
+            `).join('')}
+          </div>
+          <input type="text" value="${escapeHtmlAttr(q.explanation || '')}" placeholder="Comentário / explicação (opcional)"
+            oninput="standaloneQuizDraft[${idx}].explanation = this.value"
+            class="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs focus:ring-2 focus:ring-royal focus:outline-none" />
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function addStandaloneQuizQuestion() {
+      standaloneQuizDraft.push({
+        numero: standaloneQuizDraft.length + 1,
+        question: '',
+        options: ['', '', '', ''],
+        correctLetter: 'A',
+        explanation: ''
+      });
+      renderStandaloneQuizEditor();
+    }
+
+    function removeStandaloneQuizQuestion(idx) {
+      standaloneQuizDraft.splice(idx, 1);
+      standaloneQuizDraft = standaloneQuizDraft.map((q, i) => ({ ...q, numero: i + 1 }));
+      renderStandaloneQuizEditor();
+    }
+
+    function toggleStandaloneQuizJson() {
+      const panel = document.getElementById('standalone-quiz-json-panel');
+      const area = document.getElementById('standalone-quiz-json-area');
+      if (!panel || !area) return;
+      if (panel.classList.contains('hidden')) {
+        area.value = JSON.stringify(standaloneQuizDraft, null, 2);
+        panel.classList.remove('hidden');
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    function handleStandaloneQuizFileUpload(event) {
+      const file = event && event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+      const area = document.getElementById('standalone-quiz-json-area');
+      const panel = document.getElementById('standalone-quiz-json-panel');
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (area) area.value = String(reader.result || '');
+        if (panel) panel.classList.remove('hidden');
+        applyStandaloneQuizJson();
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function applyStandaloneQuizJson() {
+      const area = document.getElementById('standalone-quiz-json-area');
+      const fb = document.getElementById('standalone-quiz-feedback');
+      if (!area) return;
+      try {
+        const parsed = JSON.parse(area.value);
+        const list = Array.isArray(parsed)
+          ? parsed
+          : (Array.isArray(parsed.questoes) ? parsed.questoes : (Array.isArray(parsed.quiz) ? parsed.quiz : null));
+        if (!Array.isArray(list)) throw new Error('JSON deve ser array ou conter "questoes" / "quiz".');
+        standaloneQuizDraft = normalizeQuizDraft(list);
+        renderStandaloneQuizEditor();
+        if (fb) {
+          fb.className = 'text-sm font-semibold text-emerald-700';
+          fb.textContent = `${standaloneQuizDraft.length} questão(ões) carregada(s).`;
+        }
+      } catch (err) {
+        if (fb) {
+          fb.className = 'text-sm font-semibold text-rose-700';
+          fb.textContent = `JSON inválido: ${err.message}`;
+        }
+      }
+    }
+
+    async function saveStandaloneQuizToSupabase() {
+      const sel = document.getElementById('standalone-quiz-day');
+      const fb = document.getElementById('standalone-quiz-feedback');
+      const diaNum = sel ? Number(sel.value) : 1;
+      const normalized = normalizeQuizDraft(standaloneQuizDraft);
+
+      if (!sbClient) {
+        if (fb) {
+          fb.className = 'text-sm font-semibold text-rose-700';
+          fb.textContent = 'Supabase não conectado.';
+        }
+        return;
+      }
+
+      if (normalized.length === 0) {
+        if (fb) {
+          fb.className = 'text-sm font-semibold text-amber-700';
+          fb.textContent = 'Adicione ao menos uma questão antes de salvar.';
+        }
+        return;
+      }
+
+      if (fb) {
+        fb.className = 'text-sm font-semibold text-royal';
+        fb.textContent = `Salvando quiz do Dia ${diaNum}...`;
+      }
+
+      const lesson = (lessons || []).find(l => Number(l.dia) === diaNum);
+      const quizPayload = {
+        aula_dia: diaNum,
+        data: (lesson && lesson.releaseDate) || getTodayISO(),
+        dia_semana: (lesson && lesson.diaSemana) || 'Segunda-feira',
+        disciplina: (lesson && lesson.subject) || 'Direito',
+        tema: (lesson && lesson.title) || `Dia ${diaNum}`,
+        leitura_legal: (lesson && lesson.legalText) || '',
+        total_questoes: normalized.length
+      };
+
+      const { data: upQuiz, error: upQErr } = await sbClient
+        .from('quizzes')
+        .upsert(quizPayload, { onConflict: 'aula_dia' })
+        .select('id')
+        .single();
+
+      if (upQErr || !upQuiz || !upQuiz.id) {
+        if (fb) {
+          fb.className = 'text-sm font-semibold text-rose-700';
+          fb.textContent = `Erro em public.quizzes: ${(upQErr && upQErr.message) || 'sem quiz_id'}`;
+        }
+        return;
+      }
+
+      const qRows = normalized.map((q, qi) => ({
+        quiz_id: upQuiz.id,
+        aula_dia: diaNum,
+        numero_questao: Number(q.numero) || (qi + 1),
+        question: q.question || '',
+        options: Array.isArray(q.options) ? q.options : [],
+        correct_answer: q.correctLetter || 'A',
+        explanation: q.explanation || `Gabarito: ${q.correctLetter || 'A'}`
+      }));
+
+      const { error: delErr } = await sbClient.from('quiz_questoes').delete().eq('aula_dia', diaNum);
+      if (delErr) {
+        if (fb) {
+          fb.className = 'text-sm font-semibold text-rose-700';
+          fb.textContent = `Erro ao limpar questões antigas: ${delErr.message}`;
+        }
+        return;
+      }
+
+      const { error: insErr } = await sbClient.from('quiz_questoes').insert(qRows);
+      if (insErr) {
+        if (fb) {
+          fb.className = 'text-sm font-semibold text-rose-700';
+          fb.textContent = `Erro ao salvar questões: ${insErr.message}`;
+        }
+        return;
+      }
+
+      if (lesson) {
+        lesson.quiz = normalized.map(q => ({
+          numero: q.numero,
+          question: q.question,
+          options: q.options,
+          correctLetter: q.correctLetter,
+          correctAnswer: q.options[['A','B','C','D'].indexOf(q.correctLetter)] || q.options[0] || '',
+          explanation: q.explanation
+        }));
+      }
+
+      if (fb) {
+        fb.className = 'text-sm font-semibold text-emerald-700';
+        fb.textContent = `Quiz do Dia ${diaNum} salvo no banco (${qRows.length} questões), sem alterar a aula!`;
+      }
     }
 
     let manualQuizDraft = [];
@@ -2358,6 +2800,7 @@
         explanation: ''
       });
       renderManualQuizEditor();
+    renderManualLegalRefsEditor();
     }
 
     function removeManualQuizQuestion(idx) {
@@ -2448,7 +2891,10 @@
         : '';
       document.getElementById('manual-legal-articles').value = articlesText;
 
-      const firstLink = Array.isArray(lesson.legalLinks) && lesson.legalLinks[0] ? lesson.legalLinks[0] : null;
+      const refs = Array.isArray(lesson.legalLinks) ? lesson.legalLinks.map(normalizeLegalRefItem) : [];
+      manualLegalRefsDraft = refs;
+      renderManualLegalRefsEditor();
+      const firstLink = refs[0] || null;
       document.getElementById('manual-legal-link-label').value = firstLink ? (firstLink.label || '') : '';
       document.getElementById('manual-legal-link-url').value = firstLink ? (firstLink.url || '') : '';
 
@@ -2479,6 +2925,8 @@
       document.getElementById('manual-lesson-cancel-edit-btn').classList.add('hidden');
       manualQuizDraft = [];
       renderManualQuizEditor();
+      manualLegalRefsDraft = [];
+      renderManualLegalRefsEditor();
       const jsonArea = document.getElementById('manual-quiz-json-area');
       if (jsonArea) jsonArea.value = '';
       const jsonFile = document.getElementById('manual-quiz-json-file');
@@ -2591,9 +3039,14 @@
         ? [{ heading: legalText || "Normas e Artigos Selecionados", text: rawLegalBody.replace(/\n+/g, " ") }]
         : [];
 
-      const legalLinks = linkUrl
-        ? [{ label: linkLabel || "Acessar norma oficial", url: linkUrl }]
+      const draftRefs = Array.isArray(manualLegalRefsDraft)
+        ? manualLegalRefsDraft
+            .map(normalizeLegalRefItem)
+            .filter(r => r.label || r.citation || r.url || r.note)
         : [];
+      const legalLinks = draftRefs.length > 0
+        ? draftRefs
+        : (linkUrl ? [{ kind: 'planalto', label: linkLabel || "Acessar norma oficial", citation: '', url: linkUrl, note: '' }] : []);
 
       const rawSlidesCandidate = slidesUrl || (existingLesson && existingLesson.slidesUrl) || '';
       const finalSlidesUrl = normalizeSlidesLinkUrl(rawSlidesCandidate);
@@ -2648,17 +3101,22 @@
         };
 
         let dbErr = null;
+        const payloadWithExtras = {
+          ...payload,
+          ...(finalSlidesUrl ? { slides_url: finalSlidesUrl, slides_title: slidesTitle } : {}),
+          ...(legalLinks.length > 0 ? { legal_links: legalLinks } : {})
+        };
         const payloadWithSlides = finalSlidesUrl
           ? { ...payload, slides_url: finalSlidesUrl, slides_title: slidesTitle }
           : payload;
         if (existingLesson && existingLesson.id) {
-          let res = await sbClient.from('aulas').update(payloadWithSlides).eq('id', existingLesson.id);
+          let res = await sbClient.from('aulas').update(payloadWithExtras).eq('id', existingLesson.id);
           if (res.error && /column/i.test(res.error.message || '')) {
             res = await sbClient.from('aulas').update(payload).eq('id', existingLesson.id);
           }
           dbErr = res.error;
         } else {
-          let res = await sbClient.from('aulas').upsert(payloadWithSlides, { onConflict: 'dia' });
+          let res = await sbClient.from('aulas').upsert(payloadWithExtras, { onConflict: 'dia' });
           if (res.error && /column/i.test(res.error.message || '')) {
             res = await sbClient.from('aulas').upsert(payload, { onConflict: 'dia' });
           }
@@ -2678,10 +3136,108 @@
           return;
         } else {
           dbMsg = isEditing ? 'Aula atualizada no banco Supabase.' : 'Salva no banco Supabase.';
-          if (Array.isArray(updatedLesson.quiz) && updatedLesson.quiz.length > 0) {
+          if (Array.isArray(manualQuizDraft) && manualQuizDraft.length > 0 && Array.isArray(updatedLesson.quiz) && updatedLesson.quiz.length > 0) {
             let quizIdVal = (existingLesson && existingLesson.quiz_id) || null;
+            let quizDiag = '';
 
             // 1) Tenta reaproveitar quiz_id já existente em quiz_questoes para o mesmo dia
+            if (!quizIdVal) {
+              try {
+                const { data: existingQ } = await sbClient
+                  .from('quiz_questoes')
+                  .select('quiz_id')
+                  .eq('aula_dia', diaNum)
+                  .not('quiz_id', 'is', null)
+                  .limit(1)
+                  .maybeSingle();
+                if (existingQ && existingQ.quiz_id) quizIdVal = existingQ.quiz_id;
+              } catch (e) {}
+            }
+
+            // 2) Tenta buscar em public.quizzes por aula_dia (ou lesson_id)
+            if (!quizIdVal) {
+              try {
+                const { data: quizRow, error: qSelErr } = await sbClient
+                  .from('quizzes')
+                  .select('id')
+                  .eq('aula_dia', diaNum)
+                  .order('id', { ascending: true })
+                  .limit(1)
+                  .maybeSingle();
+                if (quizRow && quizRow.id) quizIdVal = quizRow.id;
+                else if (qSelErr) quizDiag = qSelErr.message;
+              } catch (e) { quizDiag = e.message || ''; }
+            }
+            if (!quizIdVal && existingLesson && existingLesson.id) {
+              try {
+                const { data: quizByLesson } = await sbClient
+                  .from('quizzes')
+                  .select('id')
+                  .eq('lesson_id', existingLesson.id)
+                  .order('id', { ascending: true })
+                  .limit(1)
+                  .maybeSingle();
+                if (quizByLesson && quizByLesson.id) quizIdVal = quizByLesson.id;
+              } catch (e) {}
+            }
+
+            // 3) Garante/atualiza registro em public.quizzes com as colunas reais do schema
+            if (!quizIdVal) {
+              const quizPayload = {
+                aula_dia: diaNum,
+                data: releaseDate,
+                dia_semana: diaSemanaStr,
+                disciplina: subject,
+                tema: title,
+                leitura_legal: legalFull || legalText || '',
+                total_questoes: updatedLesson.quiz.length
+              };
+              try {
+                const { data: upQuiz, error: upQErr } = await sbClient
+                  .from('quizzes')
+                  .upsert(quizPayload, { onConflict: 'aula_dia' })
+                  .select('id')
+                  .single();
+                if (!upQErr && upQuiz && upQuiz.id) {
+                  quizIdVal = upQuiz.id;
+                } else if (upQErr) {
+                  quizDiag = upQErr.message;
+                }
+              } catch (e) {
+                quizDiag = e.message || '';
+              }
+            }
+            if (false) {
+              const candidates = [
+              const errMsgs = [];
+              for (const cand of candidates) {
+                try {
+                  const { data: createdQuiz, error: cErr } = await sbClient
+                    .from('quizzes')
+                    .insert(cand)
+                    .select('id')
+                    .single();
+                  if (!cErr && createdQuiz && createdQuiz.id) {
+                    quizIdVal = createdQuiz.id;
+                    break;
+                  }
+                  if (cErr && cErr.message) errMsgs.push(cErr.message);
+                } catch (e) {
+                  if (e && e.message) errMsgs.push(e.message);
+                }
+              }
+              if (!quizIdVal && errMsgs.length > 0) {
+                quizDiag = errMsgs[0];
+              }
+            }
+
+            // 4) Fallback: se o usuário digitou um ID numérico no campo manual de quiz_id (se existir)
+            if (!quizIdVal) {
+              const manualQuizIdEl = document.getElementById('manual-quiz-id');
+              const manualVal = manualQuizIdEl && manualQuizIdEl.value ? Number(manualQuizIdEl.value) : 0;
+              if (manualVal > 0) quizIdVal = manualVal;
+            }
+
             if (!quizIdVal) {
               try {
                 const { data: existingQ } = await sbClient
@@ -2745,7 +3301,7 @@
             }
 
             if (!quizIdVal) {
-              dbMsg += ' (Aviso quiz: não foi possível obter/criar quiz_id em public.quizzes para este dia.)';
+              dbMsg += ` (Aviso quiz: não foi possível obter/criar quiz_id em public.quizzes para este dia${quizDiag ? ': ' + quizDiag : ''}. Crie o quiz no SQL Editor do Supabase.)`;
             } else {
               const qRows = updatedLesson.quiz.map((q, qi) => ({
                 quiz_id: quizIdVal,

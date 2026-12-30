@@ -1534,6 +1534,7 @@
         feedback.textContent = 'Verificando credenciais no banco...';
         feedback.classList.remove('hidden');
 
+        let authErrMsg = '';
         // 1. Prioriza Supabase Auth para gerar JWT real (necessário para RLS de escrita em lessons e upload de PDF)
         if (sbClient.auth) {
           const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
@@ -1553,31 +1554,49 @@
             renderScores();
             return;
           }
+          if (error && error.message) authErrMsg = error.message;
         }
 
         // 2. Fallback para login direto via RPC no banco (authorized_users + bcrypt)
-        const { data: rpcData, error: rpcError } = await sbClient.rpc('verify_local_login', {
-          p_email: email,
-          p_password: password
-        });
+        let rpcErrMsg = '';
+        try {
+          const { data: rpcData, error: rpcError } = await sbClient.rpc('verify_local_login', {
+            p_email: email,
+            p_password: password
+          });
 
-        if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
-          const row = rpcData[0];
-          const profile = {
-            email: (row.email || email).toLowerCase(),
-            name: row.name || email,
-            role: row.role || 'student'
-          };
+          if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
+            const row = rpcData[0];
+            const profile = {
+              email: (row.email || email).toLowerCase(),
+              name: row.name || email,
+              role: row.role || 'student'
+            };
+            feedback.classList.add('hidden');
+            startSession(profile);
+            await syncFromSupabase();
+            renderLessons();
+            renderScores();
+            return;
+          }
+          if (rpcError && rpcError.message) rpcErrMsg = rpcError.message;
+        } catch (err) {
+          rpcErrMsg = (err && err.message) || '';
+        }
+
+        // 3. Fallback local se o usuário existir em jc_users
+        const localFound = users.find(u => u.email.toLowerCase() === email && u.password === password);
+        if (localFound) {
           feedback.classList.add('hidden');
-          startSession(profile);
-          await syncFromSupabase();
-          renderLessons();
-          renderScores();
+          startSession({ email: localFound.email, role: localFound.role, name: localFound.name });
           return;
         }
 
+        const detail = authErrMsg || rpcErrMsg;
         feedback.className = 'text-xs font-semibold text-rose-600';
-        feedback.textContent = 'E-mail ou senha inválidos.';
+        feedback.textContent = detail
+          ? `Falha no login (${detail}). Verifique e-mail/senha ou se a conta precisa de confirmação de e-mail.`
+          : 'E-mail ou senha inválidos.';
         feedback.classList.remove('hidden');
         return;
       }

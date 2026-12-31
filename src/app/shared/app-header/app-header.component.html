@@ -1,0 +1,28 @@
+<header class="bg-royal text-white shadow-md sticky top-0 z-30">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+    <jc-brand-logo title="JurisCrono LMS" [subtitle]="userSubtitle()" size="sm" variant="dark" />
+    <div class="flex items-center gap-3">
+      <jc-font-controls />
+      <button
+        type="button"
+        (click)="logoutRequested.emit()"
+        class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm"
+      >
+        Sair
+      </button>
+    </div>
+  </div>
+  <nav class="bg-indigo-950/40 border-t border-white/10" aria-label="Navegação principal">
+    <div class="max-w-7xl mx-auto px-4 flex gap-2">
+      @for (item of visibleNavItems(); track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="border-mustard text-mustard"
+          class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent"
+        >
+          {{ item.label }}
+        </a>
+      }
+    </div>
+  </nav>
+</header>

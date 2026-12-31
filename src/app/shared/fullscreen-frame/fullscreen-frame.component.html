@@ -1,0 +1,46 @@
+<div
+  #frameContainer
+  class="flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden"
+  [class]="isFullscreen() ? 'jc-fullscreen-active fixed inset-0 z-[100] rounded-none border-0 bg-slate-950' : ''"
+>
+  <div
+    class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b"
+    [class]="isFullscreen() ? 'bg-royal text-white border-white/10' : 'bg-slate-50 text-slate-900 border-slate-200'"
+  >
+    <div class="flex items-center gap-2 min-w-0">
+      <i [class]="iconClass() + (isFullscreen() ? ' text-mustard' : ' text-royal')" aria-hidden="true"></i>
+      <h4 class="font-bold text-xs uppercase truncate">{{ title() }}</h4>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      @if (externalUrl()) {
+        <a
+          [href]="externalUrl()"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors"
+          [class]="isFullscreen() ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-white border border-slate-300 hover:bg-slate-100 text-royal'"
+        >
+          {{ externalLabel() }} <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i>
+        </a>
+      }
+      <button
+        type="button"
+        (click)="toggleFullscreen()"
+        class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"
+        [class]="isFullscreen() ? 'bg-mustard text-slate-900 hover:bg-amber-400' : 'bg-royal text-white hover:bg-indigo-900'"
+        [attr.aria-label]="isFullscreen() ? 'Sair da tela cheia' : 'Tela cheia'"
+      >
+        <i [class]="isFullscreen() ? 'fa-solid fa-compress mr-1' : 'fa-solid fa-expand mr-1'"></i>
+        {{ isFullscreen() ? 'Sair da tela cheia' : 'Tela cheia' }}
+      </button>
+    </div>
+  </div>
+
+  <div
+    class="w-full bg-slate-900"
+    [class]="isFullscreen() ? 'flex-1 min-h-0' : heightClass()"
+  >
+    <ng-content />
+  </div>
+</div>

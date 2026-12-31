@@ -1,18 +1,14 @@
-# JurisCrono LMS — 5º Período Direito FASSEB
+# JurisCrono LMS — Angular 22
 
-Projeto web hospedado na Vercel com integração ao Supabase (`public.aulas`, `public.quizzes`, `public.quiz_questoes`, `public.authorized_users` e `public.user_scores`) e envio de slides em PDF para `pdfs/` no GitHub.
+Projeto migrado para Angular 22 (standalone components, Signals, zoneless change detection) mantendo as rotas serverless em `api/` e os scripts SQL do Supabase.
 
-## Estrutura principal
-- `index.html` — Interface do aluno e painel administrativo (cronograma, player YouTube `<iframe>`, visualizador de PDF com conversão automática de URLs do GitHub, preservação ao editar aulas, quiz interno e histórico de notas).
-- `api/github-upload-url.js` — Valida sessão/perfil de administrador e prepara o destino de `PUT` direto para a API de conteúdos do GitHub usando `GITHUB_TOKEN`, `GITHUB_REPO` e `GITHUB_BRANCH`.
-- `api/upload-pdf.js` — Endpoint legada/fallback de upload de PDF.
-- `api/config.js` — Retorna configuração pública do Supabase para o cliente.
-- `supabase_schema.sql` — Schema e políticas de referência.
-- `recuperar-senha.html` — Fluxo de recuperação de senha.
+## Build local
+```bash
+npm install
+npm run build
+```
 
-## Variáveis de ambiente na Vercel
-- `GITHUB_TOKEN` (permissão Contents: Read and write)
-- `GITHUB_REPO` (`owner/repo`)
-- `GITHUB_BRANCH` (`main`)
-- `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
+## Deploy na Vercel
+- Build Command: `npm run build`
+- Output Directory: `dist/juriscrono-lms/browser`
+- Configure `SUPABASE_URL` e `SUPABASE_ANON_KEY` nas variáveis de ambiente da Vercel.

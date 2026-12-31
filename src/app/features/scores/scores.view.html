@@ -1,0 +1,24 @@
+<section class="space-y-4">
+  <jc-page-header title="Meu Desempenho / Notas" />
+  <jc-card [padded]="false">
+    <table class="w-full text-left text-sm">
+      <thead class="bg-royal text-white">
+        <tr><th class="p-3">Aula</th><th class="p-3">Disciplina</th><th class="p-3">Nota</th><th class="p-3">Data</th></tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+        @for (entry of schedule.scores() | keyvalue; track entry.key) {
+          <tr>
+            <td class="p-3 font-medium">{{ entry.key }}</td>
+            <td class="p-3">{{ entry.value.subject }}</td>
+            <td class="p-3 font-bold text-royal">{{ entry.value.score }}/10</td>
+            <td class="p-3 text-xs text-slate-500">{{ entry.value.savedAt | brDate }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="p-5 text-center text-xs text-slate-500">Nenhuma nota registrada ainda.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </jc-card>
+</section>

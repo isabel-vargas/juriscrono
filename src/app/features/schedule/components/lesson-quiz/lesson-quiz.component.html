@@ -1,0 +1,79 @@
+@if (questions().length === 0) {
+  <jc-card [padded]="true">
+    <p class="text-sm text-slate-500 text-center py-4">Nenhuma questão de quiz cadastrada para esta aula.</p>
+  </jc-card>
+} @else {
+  <div class="space-y-4">
+    @for (q of questions(); track q.numero; let qIdx = $index) {
+      <jc-card [padded]="true">
+        <p class="text-sm font-bold text-slate-900">
+          <span class="text-royal">{{ q.numero }}.</span> {{ q.question }}
+        </p>
+
+        <div class="space-y-2">
+          @for (opt of q.options; track $index; let oIdx = $index) {
+            @let letter = getLetter(opt, oIdx);
+            @let isSelected = answers()[qIdx] === letter;
+            @let isAnswer = q.correctLetter.toUpperCase() === letter;
+            <button
+              type="button"
+              (click)="selectOption(qIdx, letter)"
+              [disabled]="submitted()"
+              class="w-full text-left px-3.5 py-2.5 rounded-lg border text-xs font-medium transition-colors"
+              [class]="
+                submitted()
+                  ? isAnswer
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
+                    : isSelected
+                      ? 'border-rose-500 bg-rose-50 text-rose-900'
+                      : 'border-slate-200 bg-white text-slate-600'
+                  : isSelected
+                    ? 'border-royal bg-royal/10 text-royal font-semibold'
+                    : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800'
+              "
+            >
+              {{ opt }}
+            </button>
+          }
+        </div>
+
+        @if (submitted() && q.explanation) {
+          <div class="pt-3 border-t border-slate-200 text-xs text-slate-700">
+            <span class="font-bold" [class]="isCorrect(q, qIdx) ? 'text-emerald-700' : 'text-rose-700'">
+              {{ isCorrect(q, qIdx) ? 'Correto!' : 'Resposta correta: ' + q.correctLetter + '.' }}
+            </span>
+            {{ q.explanation }}
+          </div>
+        }
+      </jc-card>
+    }
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+      @if (!submitted()) {
+        <span class="text-xs text-slate-600">
+          Respondidas: {{ answeredCount() }}/{{ totalQuestions() }}
+        </span>
+        <button
+          type="button"
+          (click)="submitQuiz()"
+          [disabled]="answeredCount() < totalQuestions()"
+          class="px-5 py-2.5 bg-royal text-white text-xs font-bold rounded-lg disabled:opacity-50"
+        >
+          Finalizar Quiz
+        </button>
+      } @else {
+        <jc-feedback-banner
+          [message]="'Resultado salvo: ' + score() + '/' + totalQuestions() + ' acerto(s).'"
+          [tone]="score() >= totalQuestions() / 2 ? 'success' : 'error'"
+        />
+        <button
+          type="button"
+          (click)="retryQuiz()"
+          class="px-4 py-2 bg-mustard text-slate-900 text-xs font-extrabold rounded-lg"
+        >
+          Refazer Quiz
+        </button>
+      }
+    </div>
+  </div>
+}

@@ -1,0 +1,113 @@
+<div class="space-y-5">
+  @if (embedVideoUrl(); as safeVideoUrl) {
+    <jc-fullscreen-frame
+      [title]="videoTitle()"
+      [externalUrl]="videoUrl()"
+      externalLabel="Abrir vídeo"
+      iconClass="fa-solid fa-circle-play"
+      heightClass="aspect-video"
+    >
+      <iframe
+        [src]="safeVideoUrl"
+        [title]="videoTitle()"
+        class="w-full h-full border-0"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+        allowfullscreen
+      ></iframe>
+    </jc-fullscreen-frame>
+  } @else {
+    <jc-card [padded]="true">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h4 class="font-bold text-royal text-sm uppercase">{{ videoTitle() }}</h4>
+        @if (videoUrl()) {
+          <a
+            [href]="videoUrl()"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-xs font-bold text-royal hover:underline"
+          >
+            Abrir no navegador <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i>
+          </a>
+        }
+      </div>
+      @if (!videoUrl()) {
+        <p class="text-xs text-slate-500">Nenhuma videoaula cadastrada para esta aula.</p>
+      } @else {
+        <p class="text-xs text-slate-600">Use o link acima para assistir ao vídeo externo.</p>
+      }
+    </jc-card>
+  }
+
+  @if (pdfLoading()) {
+    <jc-card [padded]="true">
+      <div class="flex items-center gap-2 text-sm text-slate-600">
+        <i class="fa-solid fa-spinner fa-spin text-royal"></i>
+        <span>Carregando PDF...</span>
+      </div>
+    </jc-card>
+  } @else if (embedSlidesUrl(); as safeSlidesUrl) {
+    <jc-fullscreen-frame
+      [title]="slidesTitle() || 'Material de Apoio (Slides / PDF)'"
+      [externalUrl]="slidesUrl()"
+      externalLabel="Abrir PDF"
+      iconClass="fa-solid fa-file-pdf"
+      heightClass="h-[65vh]"
+    >
+      <iframe
+        [src]="safeSlidesUrl"
+        [title]="slidesTitle() || 'Visualizador de PDF'"
+        class="w-full h-full border-0 bg-white"
+        allow="fullscreen"
+        allowfullscreen
+      ></iframe>
+    </jc-fullscreen-frame>
+  } @else if (pdfError()) {
+    <jc-card [padded]="true">
+      <h4 class="font-bold text-royal text-sm uppercase">Material de Apoio (Slides / PDF)</h4>
+      <p class="text-xs text-rose-600 font-semibold">{{ pdfError() }}</p>
+      <div class="flex flex-wrap items-center gap-2">
+        @if (isGitHubRawPdf() && !useGoogleViewer()) {
+          <button
+            type="button"
+            (click)="openWithGoogleViewer()"
+            class="px-3.5 py-2 bg-royal text-white text-xs font-bold rounded-lg hover:bg-indigo-900"
+          >
+            Tentar visualizador alternativo
+          </button>
+        }
+        @if (slidesUrl()) {
+          <a
+            [href]="slidesUrl()"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3.5 py-2 bg-white border border-slate-300 text-royal text-xs font-bold rounded-lg hover:bg-slate-50"
+          >
+            Abrir PDF em nova aba <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i>
+          </a>
+        }
+      </div>
+    </jc-card>
+  } @else if (isBlockedGitHubPage()) {
+    <jc-card [padded]="true">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h4 class="font-bold text-royal text-sm uppercase">Material de Apoio (Slides / PDF)</h4>
+          <p class="text-xs text-slate-600 mt-1">O GitHub não permite incorporar páginas de repositório dentro do app.</p>
+        </div>
+        <a
+          [href]="slidesUrl()"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-4 py-2 bg-royal text-white text-xs font-bold rounded-lg hover:bg-indigo-900"
+        >
+          Abrir no GitHub <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i>
+        </a>
+      </div>
+    </jc-card>
+  } @else {
+    <jc-card [padded]="true">
+      <h4 class="font-bold text-royal text-sm uppercase">Material de Apoio (Slides / PDF)</h4>
+      <p class="text-xs text-slate-500">Nenhum slide ou PDF cadastrado para esta aula.</p>
+    </jc-card>
+  }
+</div>

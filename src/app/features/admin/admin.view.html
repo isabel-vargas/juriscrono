@@ -1,0 +1,41 @@
+<section class="space-y-6">
+  <jc-page-header title="Gestão de Cronograma">
+    <button
+      actions
+      type="button"
+      (click)="schedule.loadAll()"
+      class="px-3.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-royal hover:bg-slate-50"
+    >
+      <i class="fa-solid fa-rotate mr-1"></i> Atualizar Lista
+    </button>
+  </jc-page-header>
+
+  @if (schedule.errorMessage()) {
+    <div class="bg-rose-50 border border-rose-200 rounded-xl p-4">
+      <jc-feedback-banner [message]="schedule.errorMessage()" tone="error" />
+    </div>
+  }
+
+  <jc-admin-lesson-form
+    [editingLesson]="editingLesson()"
+    [nextAvailableDia]="nextAvailableDia()"
+    [feedback]="feedback()"
+    [isError]="feedbackError()"
+    (saveRequested)="saveLesson($event)"
+    (cancelRequested)="cancelEdit()"
+  />
+
+  <jc-admin-quiz-editor
+    [lessons]="schedule.lessons()"
+    [selectedLesson]="editingLesson()"
+    [feedback]="quizFeedback()"
+    [isError]="quizError()"
+    (saveRequested)="saveQuiz($event)"
+  />
+
+  <jc-admin-lessons-table
+    [lessons]="schedule.lessons()"
+    (editRequested)="startEdit($event)"
+    (deleteRequested)="removeLesson($event)"
+  />
+</section>

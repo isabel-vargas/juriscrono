@@ -1,0 +1,49 @@
+<jc-card [padded]="true">
+  <div>
+    <h3 class="text-lg font-bold text-royal">Aulas Cadastradas (Editar)</h3>
+    <p class="text-xs text-slate-600">Selecione uma aula para carregar os campos no formulário acima e atualizar no Supabase.</p>
+  </div>
+  <div class="overflow-x-auto border border-slate-200 rounded-lg">
+    <table class="w-full text-left border-collapse text-sm">
+      <thead>
+        <tr class="bg-slate-100 text-slate-700 text-xs uppercase">
+          <th class="p-3 font-bold">Dia</th>
+          <th class="p-3 font-bold">Título</th>
+          <th class="p-3 font-bold">Disciplina</th>
+          <th class="p-3 font-bold">Data</th>
+          <th class="p-3 font-bold text-right">Ações</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+        @for (l of lessons(); track l.dia) {
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-mono text-xs">{{ l.dia }}</td>
+            <td class="p-3 font-medium text-slate-900">{{ l.title }}</td>
+            <td class="p-3 text-slate-700">{{ l.subject }}</td>
+            <td class="p-3 text-xs text-slate-600">{{ l.releaseDate | brDate }}</td>
+            <td class="p-3 text-right space-x-2 whitespace-nowrap">
+              <button
+                type="button"
+                (click)="editRequested.emit(l)"
+                class="px-3 py-1.5 rounded-lg bg-royal/10 text-royal text-xs font-bold hover:bg-royal/20"
+              >
+                <i class="fa-solid fa-pen mr-1"></i> Editar
+              </button>
+              <button
+                type="button"
+                (click)="deleteRequested.emit(l)"
+                class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100"
+              >
+                Excluir
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="p-5 text-center text-xs text-slate-500">Nenhuma aula cadastrada no banco.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</jc-card>

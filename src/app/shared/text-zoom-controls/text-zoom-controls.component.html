@@ -1,0 +1,38 @@
+<div
+  class="inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-xs"
+  role="group"
+  [attr.aria-label]="label()"
+>
+  <i class="fa-solid fa-magnifying-glass text-xs text-royal px-1" aria-hidden="true"></i>
+  <button
+    type="button"
+    (click)="adjust(-step())"
+    [disabled]="zoom() <= min()"
+    class="px-2 py-1 rounded hover:bg-slate-100 text-xs font-bold text-slate-800 disabled:opacity-40"
+    title="Diminuir zoom do texto"
+    aria-label="Diminuir zoom do texto"
+  >
+    A-
+  </button>
+  <span class="text-xs font-bold text-royal min-w-[42px] text-center">{{ zoom() }}%</span>
+  <button
+    type="button"
+    (click)="adjust(step())"
+    [disabled]="zoom() >= max()"
+    class="px-2 py-1 rounded hover:bg-slate-100 text-xs font-bold text-slate-800 disabled:opacity-40"
+    title="Aumentar zoom do texto"
+    aria-label="Aumentar zoom do texto"
+  >
+    A+
+  </button>
+  <button
+    type="button"
+    (click)="reset()"
+    [disabled]="zoom() === 100"
+    class="px-1.5 py-1 rounded hover:bg-slate-100 text-xs text-amber-600 disabled:opacity-40"
+    title="Restaurar zoom (100%)"
+    aria-label="Restaurar zoom do texto"
+  >
+    <i class="fa-solid fa-rotate-left"></i>
+  </button>
+</div>

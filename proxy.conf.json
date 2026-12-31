@@ -1,0 +1,7 @@
+{
+  "/api": {
+    "target": "https://juriscrono.vercel.app",
+    "secure": true,
+    "changeOrigin": true
+  }
+}

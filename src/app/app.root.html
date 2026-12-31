@@ -1,0 +1,10 @@
+@if (!auth.currentUser()) {
+  <jc-login-view />
+} @else {
+  <div class="min-h-screen flex flex-col">
+    <jc-app-header [user]="auth.currentUser()!" (logoutRequested)="auth.logout()" />
+    <main class="max-w-7xl mx-auto px-4 py-6 w-full flex-1">
+      <router-outlet />
+    </main>
+  </div>
+}

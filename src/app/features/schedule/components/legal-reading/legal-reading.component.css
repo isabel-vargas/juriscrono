@@ -1,0 +1,34 @@
+:host {
+  display: block;
+}
+
+:host ::ng-deep .legal-formatted .titulo-lei {
+  font-size: 1.25em;
+  font-weight: 800;
+  color: #2E3192;
+  margin-top: 0.75em;
+}
+
+:host ::ng-deep .legal-formatted .capitulo-lei,
+:host ::ng-deep .legal-formatted .secao-lei,
+:host ::ng-deep .legal-formatted .subsecao-lei {
+  font-size: 1.1em;
+  font-weight: 700;
+  color: #1e293b;
+  margin-top: 0.625em;
+}
+
+:host ::ng-deep .legal-formatted .artigo,
+:host ::ng-deep .legal-formatted .paragrafo,
+:host ::ng-deep .legal-formatted .inciso {
+  margin-top: 0.45em;
+}
+
+:host ::ng-deep .legal-formatted .inciso {
+  padding-left: 1em;
+}
+
+:host ::ng-deep .legal-formatted .nota-lei {
+  font-size: 0.85em;
+  color: #64748b;
+}

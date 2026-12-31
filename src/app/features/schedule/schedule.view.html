@@ -1,0 +1,63 @@
+<section class="space-y-6">
+  <jc-page-header
+    title="Aulas Programadas"
+    [badge]="schedule.sourceLabel()"
+    [badgeVariant]="sourceBadgeVariant()"
+  >
+    <button
+      actions
+      type="button"
+      (click)="schedule.loadAll()"
+      [disabled]="schedule.loading()"
+      class="px-3.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold text-royal hover:bg-slate-50 disabled:opacity-50"
+    >
+      <i class="fa-solid fa-rotate mr-1"></i> Atualizar
+    </button>
+  </jc-page-header>
+
+  @if (schedule.errorMessage()) {
+    <div class="bg-rose-50 border border-rose-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <jc-feedback-banner [message]="schedule.errorMessage()" tone="error" />
+      <button
+        type="button"
+        (click)="schedule.loadAll()"
+        class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700"
+      >
+        Tentar novamente
+      </button>
+    </div>
+  }
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    @if (schedule.loading() && visibleLessons().length === 0) {
+      <p class="col-span-full text-sm text-slate-600 text-center py-8">
+        Carregando aulas...
+      </p>
+    } @else {
+      @for (lesson of visibleLessons(); track lesson.dia) {
+        <jc-lesson-card
+          [lesson]="lesson"
+          [canEdit]="isAdmin()"
+          (opened)="selectedLesson.set($event)"
+          (editRequested)="openEdit($event)"
+        />
+      } @empty {
+        <p class="col-span-full text-sm text-slate-500 text-center py-8">
+          @if (schedule.errorMessage()) {
+            Não foi possível exibir as aulas devido a um erro de conexão.
+          } @else {
+            Nenhuma aula disponível no momento.
+          }
+        </p>
+      }
+    }
+  </div>
+
+  @if (selectedLesson(); as active) {
+    <jc-lesson-modal
+      [lesson]="active"
+      (closed)="selectedLesson.set(null)"
+      (editRequested)="openEdit($event)"
+    />
+  }
+</section>

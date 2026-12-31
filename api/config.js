@@ -1,22 +1,14 @@
-// api/config.js — Função Serverless na Vercel
-// Lê as variáveis de ambiente configuradas no painel da Vercel (sem expor no código-fonte)
-export default function handler(req, res) {
-  if (req.method !== 'GET') {
-    return res.status(405).json({ error: 'Método não permitido' });
-  }
+module.exports = function handler(req, res) {
+  const supabaseUrl = process.env.SUPABASE_URL || '';
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
 
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+  res.setHeader('Cache-Control', 'no-store');
 
   if (!supabaseUrl || !supabaseAnonKey) {
     return res.status(500).json({
-      error: 'Variáveis de ambiente SUPABASE_URL e SUPABASE_ANON_KEY não configuradas na Vercel.'
+      error: 'Variáveis SUPABASE_URL e SUPABASE_ANON_KEY não configuradas.'
     });
   }
 
-  res.setHeader('Cache-Control', 'no-store');
-  return res.status(200).json({
-    supabaseUrl,
-    supabaseAnonKey,
-  });
-}
+  return res.status(200).json({ supabaseUrl, supabaseAnonKey });
+};

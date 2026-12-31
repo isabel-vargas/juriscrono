@@ -1,0 +1,40 @@
+<div class="min-h-screen flex items-center justify-center p-4 relative">
+  <div class="fixed top-4 right-4 z-40"><jc-font-controls /></div>
+  <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-8">
+    <div class="mb-6">
+      <jc-brand-logo
+        title="JurisCrono LMS"
+        subtitle="Angular 22 • 5º Período (Direito FASSEB)"
+        size="lg"
+        variant="light"
+      />
+    </div>
+    <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl mb-5">
+      <button type="button" (click)="mode.set('login')" [class]="mode() === 'login' ? 'py-2 rounded-lg text-sm font-bold bg-white text-royal shadow-sm' : 'py-2 rounded-lg text-sm font-semibold text-slate-600'">Entrar</button>
+      <button type="button" (click)="mode.set('register')" [class]="mode() === 'register' ? 'py-2 rounded-lg text-sm font-bold bg-white text-royal shadow-sm' : 'py-2 rounded-lg text-sm font-semibold text-slate-600'">Criar Conta</button>
+    </div>
+    @if (mode() === 'login') {
+      <form (ngSubmit)="submitLogin()" class="space-y-4">
+        <input name="email" [(ngModel)]="email" type="text" required placeholder="seu@email.com" class="w-full px-4 py-2.5 rounded-lg border border-slate-300" />
+        <input name="password" [(ngModel)]="password" type="password" required placeholder="••••••" class="w-full px-4 py-2.5 rounded-lg border border-slate-300" />
+        <button type="button" (click)="mode.set('forgot')" class="text-xs font-semibold text-royal hover:underline">Esqueci minha senha</button>
+        <button type="submit" [disabled]="loading()" class="w-full bg-royal text-white font-bold py-2.5 rounded-lg">Entrar</button>
+      </form>
+    } @else if (mode() === 'register') {
+      <form (ngSubmit)="submitRegister()" class="space-y-4">
+        <input name="name" [(ngModel)]="name" type="text" required placeholder="Nome completo" class="w-full px-4 py-2.5 rounded-lg border border-slate-300" />
+        <input name="email" [(ngModel)]="email" type="email" required placeholder="seu@email.com" class="w-full px-4 py-2.5 rounded-lg border border-slate-300" />
+        <input name="password" [(ngModel)]="password" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full px-4 py-2.5 rounded-lg border border-slate-300" />
+        <button type="submit" [disabled]="loading()" class="w-full bg-mustard text-slate-900 font-bold py-2.5 rounded-lg">Cadastrar</button>
+      </form>
+    } @else {
+      <form (ngSubmit)="submitForgot()" class="space-y-4">
+        <input name="email" [(ngModel)]="email" type="email" required placeholder="seu@email.com" class="w-full px-4 py-2.5 rounded-lg border border-slate-300" />
+        <button type="submit" class="w-full bg-royal text-white font-bold py-2.5 rounded-lg">Enviar link de recuperação</button>
+      </form>
+    }
+    <div class="mt-3">
+      <jc-feedback-banner [message]="auth.feedback()" [tone]="auth.isError() ? 'error' : 'info'" />
+    </div>
+  </div>
+</div>

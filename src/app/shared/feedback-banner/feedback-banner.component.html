@@ -1,0 +1,5 @@
+@if (message()) {
+  <p [class]="textClass()" [attr.role]="tone() === 'error' ? 'alert' : 'status'">
+    {{ message() }}
+  </p>
+}

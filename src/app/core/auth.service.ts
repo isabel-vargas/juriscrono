@@ -4,7 +4,7 @@ import { SessionUser } from './models';
 
 const SESSION_KEY = 'jc_session_user';
 const LAST_ACTIVE_KEY = 'jc_session_last_active';
-const TIMEOUT_MS = 10 * 60 * 1000;
+const TIMEOUT_MS = 2 * 60 * 60 * 1000;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
